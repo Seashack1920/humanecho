@@ -14,6 +14,7 @@ type Artist = {
   id: string
   name: string
   photo_url: string | null
+  hero_image_url?: string | null
   bio: string | null
   creator_label: string | null
   is_featured: boolean
@@ -103,7 +104,7 @@ function FeaturedHero({ artists, onPlayArtist }: {
     <div style={{ position: 'relative', overflow: 'hidden', height: '560px', marginTop: '-70px' }}
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <HeroMedia
-        imageUrl={artist.photo_url}
+        imageUrl={artist.hero_image_url || artist.photo_url}
         videoUrl={artist.hero_video_url}
         position="center 30%"
         allowUnmute={!!artist.hero_video_url}
@@ -292,7 +293,7 @@ export default function MusicPage() {
         { data: coachesData },
         { data: genresData },
       ] = await Promise.all([
-        supabase.from('artists').select('id, name, photo_url, bio, creator_label, is_featured, hero_video_url').eq('is_featured', true).order('featured_order'),
+        supabase.from('artists').select('id, name, photo_url, hero_image_url, bio, creator_label, is_featured, hero_video_url').eq('is_featured', true).order('featured_order'),
         supabase.from('tracks').select('id, title, duration, cloudinary_url, track_image_url, track_type, content_origin, album_id, artist_id, mood_tags, is_featured, featured_order').eq('status', 'published').order('created_at', { ascending: false }),
         supabase.from('albums').select('id, title, cover_url, release_date, album_type, artist_id, is_featured').eq('status', 'published').order('release_date', { ascending: false }),
         supabase.from('escape_coaches').select('id, name, category, tagline, avatar_url').eq('is_active', true).order('display_order'),

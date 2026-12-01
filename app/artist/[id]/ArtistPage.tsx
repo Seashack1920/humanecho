@@ -15,6 +15,7 @@ type Artist = {
   name: string
   bio: string | null
   photo_url: string | null
+  hero_image_url: string | null
   artist_message_url: string | null
   artist_profile_video_url: string | null
   hero_video_url: string | null
@@ -228,7 +229,7 @@ export default function ArtistPage({ id }: { id: string }) {
     const load = async () => {
       const { data: artistData } = await supabase
         .from('artists')
-        .select('id, name, bio, photo_url, artist_message_url, artist_profile_video_url, hero_video_url, content_origin, creator_label, creator_type, deleted_at, departure_at')
+        .select('id, name, bio, photo_url, hero_image_url, artist_message_url, artist_profile_video_url, hero_video_url, content_origin, creator_label, creator_type, deleted_at, departure_at')
         .eq('id', id)
         .single()
 
@@ -323,7 +324,7 @@ else if (profile?.artist_id === id) setIsOwner(true)
             name/bio sit directly over it. */}
         <HeroMedia
           videoUrl={artist.hero_video_url}
-          imageUrl={artist.photo_url}
+          imageUrl={artist.hero_image_url || artist.photo_url}
           position="center 30%"
           style={{
             filter: 'brightness(0.9)',

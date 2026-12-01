@@ -27,7 +27,7 @@ async function readAudioDuration(file: File): Promise<string> {
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type Artist = { id: string; name: string; bio?: string; photo_url?: string; content_origin?: string; creator_type?: string[]; creator_label?: string; artist_profile_video_url?: string; hero_video_url?: string }
+type Artist = { id: string; name: string; bio?: string; photo_url?: string; hero_image_url?: string; content_origin?: string; creator_type?: string[]; creator_label?: string; artist_profile_video_url?: string; hero_video_url?: string }
 type Album  = { id: string; artist_id: string; title: string; description?: string; status?: string; cover_url?: string; hero_image_url?: string; hero_video_url?: string; album_type?: string; content_origin?: string; price?: number }
 type Track  = { id: string; album_id?: string; artist_id: string; title: string; track_number?: number; track_type?: string; duration?: string; status?: string; content_origin?: string; price?: number; text_content?: string; tagline?: string; cloudinary_url?: string; track_image_url?: string; track_hero_image_url?: string; track_canvas_url?: string }
 
@@ -177,6 +177,7 @@ function ManageTab({ artists, refreshArtists }: { artists: Artist[], refreshArti
   const [artistPhotoFile, setArtistPhotoFile] = useState<File | null>(null)
 const [artistIntroFile, setArtistIntroFile] = useState<File | null>(null)
 const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
+const [artistHeroImageFile, setArtistHeroImageFile] = useState<File | null>(null)
 
   const [editingAlbumId, setEditingAlbumId] = useState<string | null>(null)
   const [editAlbum, setEditAlbum]           = useState<Partial<Album>>({})
@@ -306,6 +307,9 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
         const res = await uploadToCloudinary(heroVideoFile, `${slugify(artistName)}/hero`, 'video')
         updates.hero_video_url = res.url
       }
+      if (artistHeroImageFile) {
+        updates.hero_image_url = (await uploadToCloudinary(artistHeroImageFile, `${slugify(artistName)}/hero`, 'image')).url
+      }
       const { error } = await supabase.from('artists').update(updates).eq('id', artistId)
       if (error) throw error
       refreshArtists()
@@ -313,6 +317,7 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
       setArtistPhotoFile(null)
       setArtistIntroFile(null)
       setHeroVideoFile(null)
+      setArtistHeroImageFile(null)
       setMessage({ type: 'success', text: 'Artist updated.' })
     } catch (err) {
       setMessage({ type: 'error', text: (err as Error).message })
@@ -589,6 +594,24 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
                   </div>
 
                   <div style={s.field}>
+                    <label style={s.label}>Hero Image <span style={{ fontWeight: '400', color: 'var(--text-muted)' }}>— 16:9 still, shown as the hero when no hero video is set (separate from the square thumbnail)</span></label>
+                    <input type="file" accept="image/*" style={s.fileInput} onChange={e => setArtistHeroImageFile(e.target.files?.[0] || null)} />
+                    {artistHeroImageFile && <div style={{ fontSize: '12px', color: 'var(--accent-primary)', marginTop: '4px' }}>✓ {artistHeroImageFile.name}</div>}
+                    {artist.hero_image_url && !artistHeroImageFile && editArtist.hero_image_url !== null && (
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                        Current: {artist.hero_image_url.split('/').pop()}
+                        <button onClick={() => setEditArtist(p => ({ ...p, hero_image_url: null }))} style={{ marginLeft: '8px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '11px', color: '#dc3c3c' }}>Remove (use thumbnail)</button>
+                      </div>
+                    )}
+                    {editArtist.hero_image_url === null && !artistHeroImageFile && (
+                      <div style={{ fontSize: '11px', color: '#dc3c3c', marginTop: '4px', fontStyle: 'italic' }}>Hero image will be removed on save (the thumbnail will be used instead)</div>
+                    )}
+                    {!artist.hero_image_url && !artistHeroImageFile && (
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', fontStyle: 'italic' }}>None set — the square thumbnail is used as the still hero. Add a 16:9 image so it isn’t repeated.</div>
+                    )}
+                  </div>
+
+                  <div style={s.field}>
                     <label style={s.label}>Hero Background Video <span style={{ fontWeight: '400', color: 'var(--text-muted)' }}>— 16:9, up to :30, loops muted on artist page</span></label>
                     <input type="file" accept="video/*" style={s.fileInput} onChange={e => setHeroVideoFile(e.target.files?.[0] || null)} />
                     {heroVideoFile && <div style={{ fontSize: '12px', color: 'var(--accent-primary)', marginTop: '4px' }}>✓ {heroVideoFile.name}</div>}
@@ -599,16 +622,16 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
                       </div>
                     )}
                     {editArtist.hero_video_url === null && !heroVideoFile && (
-                      <div style={{ fontSize: '11px', color: '#dc3c3c', marginTop: '4px', fontStyle: 'italic' }}>Hero video will be removed on save (the artist photo will be used instead)</div>
+                      <div style={{ fontSize: '11px', color: '#dc3c3c', marginTop: '4px', fontStyle: 'italic' }}>Hero video will be removed on save (the hero image, or the thumbnail, will be used instead)</div>
                     )}
                     {!artist.hero_video_url && !heroVideoFile && (
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', fontStyle: 'italic' }}>None set — the artist photo is used as the hero background</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', fontStyle: 'italic' }}>None set — the hero image (or the thumbnail, if no hero image) is used as the hero background</div>
                     )}
                   </div>
 
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button style={s.btnSave} onClick={() => handleSaveArtist(artist.id)} disabled={loading}>{loading ? 'Saving...' : 'Save'}</button>
-                    <button style={s.btnCancel} onClick={() => { setEditingArtistId(null); setEditArtist({}); setArtistPhotoFile(null); setArtistIntroFile(null); setHeroVideoFile(null) }}>Cancel</button>
+                    <button style={s.btnCancel} onClick={() => { setEditingArtistId(null); setEditArtist({}); setArtistPhotoFile(null); setArtistIntroFile(null); setHeroVideoFile(null); setArtistHeroImageFile(null) }}>Cancel</button>
                   </div>
                 </div>
               ) : (
@@ -1083,7 +1106,7 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
   const loadArtists = () => {
     supabase
       .from('artists')
-      .select('id, name, bio, photo_url, content_origin, creator_type, creator_label, artist_profile_video_url, hero_video_url, is_featured, featured_order')
+      .select('id, name, bio, photo_url, hero_image_url, content_origin, creator_type, creator_label, artist_profile_video_url, hero_video_url, is_featured, featured_order')
       .order('name')
       .then(({ data }) => { if (data) setArtists(data) })
   }
