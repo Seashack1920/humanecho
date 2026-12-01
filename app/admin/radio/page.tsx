@@ -54,7 +54,7 @@ const s: Record<string, any> = {
 
 type Dj      = { id: string; name: string; show_name: string | null; avatar_url: string | null; dj_type: string | null }
 type Artist  = { id: string; name: string }
-type TrackLite = { id: string; title: string | null; artist_id: string | null; track_image_url: string | null }
+type TrackLite = { id: string; title: string | null; artist_id: string | null; track_image_url: string | null; status: string | null }
 type Drop    = { id: string; dj_id: string; media_type: string; audio_url: string | null; video_url: string | null; transcript: string | null; mood: string }
 
 type Item = {
@@ -263,7 +263,7 @@ export default function AdminRadio() {
       supabase.from('radio_playlists').select('*').order('created_at', { ascending: false }),
       supabase.from('avatar_djs').select('id, name, show_name, avatar_url, dj_type').order('display_order', { nullsFirst: false }).order('name'),
       supabase.from('artists').select('id, name').order('name'),
-      supabase.from('tracks').select('id, title, artist_id, track_image_url').is('deleted_at', null).order('title'),
+      supabase.from('tracks').select('id, title, artist_id, track_image_url, status').is('deleted_at', null).order('title'),
       supabase.from('dj_drops').select('*').order('created_at', { ascending: false }),
     ])
     setShows(sh.data || [])
@@ -348,6 +348,26 @@ export default function AdminRadio() {
     if (!editing.title.trim()) { setSaveMsg('Give the album a title.'); return }
     const slug = slugify(editing.slug || editing.title)
     if (!slug) { setSaveMsg('A URL slug is required.'); return }
+
+    // Heads-up: publishing a PUBLIC album (gated/open) that references
+    // unpublished songs will make those songs playable on the album page.
+    if (editing.status === 'published' && editing.access_mode !== 'members') {
+      const risky = items
+        .filter(it => it.item_type === 'track')
+        .map(it => tracks.find(t => t.id === it.track_id))
+        .filter((t): t is TrackLite => !!t && !!t.status && t.status !== 'published')
+      // de-dupe by id
+      const seen = new Set<string>()
+      const uniq = risky.filter(t => (seen.has(t.id) ? false : (seen.add(t.id), true)))
+      if (uniq.length) {
+        const ok = window.confirm(
+          `This album is public, but it includes ${uniq.length} song(s) that aren't published:\n\n` +
+          uniq.map(t => `• ${t.title || '(untitled)'} — ${t.status}`).join('\n') +
+          `\n\nPublishing will make them playable on the album page. Continue?`
+        )
+        if (!ok) return
+      }
+    }
 
     setSaving(true); setSaveMsg('')
 
@@ -605,7 +625,11 @@ export default function AdminRadio() {
             <label style={s.label}>Add a song</label>
             <select style={s.select} value="" onChange={e => addTrack(e.target.value)}>
               <option value="">— pick a track —</option>
-              {tracks.map(t => <option key={t.id} value={t.id}>{t.title || '(untitled)'} — {artistName(t.artist_id)}</option>)}
+              {tracks.map(t => {
+                const st = t.status || 'unknown'
+                const tag = st === 'published' ? 'published' : `⚠ ${st}`
+                return <option key={t.id} value={t.id}>{t.title || '(untitled)'} — {artistName(t.artist_id)} · {tag}</option>
+              })}
             </select>
           </div>
           <div>
