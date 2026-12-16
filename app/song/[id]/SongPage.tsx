@@ -165,6 +165,12 @@ export default function SongPage({ id }: { id: string }) {
   const [msgTextDraft, setMsgTextDraft] = useState('')
   const [savingMsg, setSavingMsg]   = useState(false)
 
+  // Lyrics / words (admin-editable, inline)
+  const [editingLyrics, setEditingLyrics]     = useState(false)
+  const [lyricsDraft, setLyricsDraft]         = useState('')
+  const [lyricsTypeDraft, setLyricsTypeDraft] = useState<string>('lyrics')
+  const [savingLyrics, setSavingLyrics]       = useState(false)
+
   useEffect(() => {
     const load = async () => {
       setLoading(true)
@@ -375,6 +381,35 @@ export default function SongPage({ id }: { id: string }) {
     const { error } = await supabase.from('tracks').update({ artist_message_text: null }).eq('id', track.id)
     if (error) { alert('Could not remove: ' + error.message); return }
     setTrack({ ...track, artist_message_text: null })
+  }
+
+  // ── Lyrics / words (admin, inline) ──
+  const startEditLyrics = () => {
+    setLyricsDraft(track?.text_content || '')
+    // Default the type from any stored value, else infer from the track's nature.
+    const t = track?.text_content_type
+      || (track?.track_type === 'instrumental' ? 'description'
+        : track?.track_type === 'story' ? 'story' : 'lyrics')
+    setLyricsTypeDraft(t)
+    setEditingLyrics(true)
+  }
+  const saveLyrics = async () => {
+    if (!track) return
+    setSavingLyrics(true)
+    const text = lyricsDraft.trim() || null
+    const type = text ? lyricsTypeDraft : null
+    const { error } = await supabase.from('tracks').update({ text_content: text, text_content_type: type }).eq('id', track.id)
+    setSavingLyrics(false)
+    if (error) { alert('Could not save: ' + error.message); return }
+    setTrack({ ...track, text_content: text, text_content_type: type })
+    setEditingLyrics(false)
+  }
+  const removeLyrics = async () => {
+    if (!track) return
+    if (!window.confirm('Remove the lyrics from this song?')) return
+    const { error } = await supabase.from('tracks').update({ text_content: null, text_content_type: null }).eq('id', track.id)
+    if (error) { alert('Could not remove: ' + error.message); return }
+    setTrack({ ...track, text_content: null, text_content_type: null })
   }
 
   // ── Email capture on the song page (restricted funnel) ──
@@ -697,30 +732,73 @@ export default function SongPage({ id }: { id: string }) {
           </div>
         )}
 
-        {/* Lyrics / text — long ones collapse to a peek so they don't bury the
-            rest of the page; short ones show in full with no toggle. */}
-        {track.text_content && (() => {
-          const isLong = (track.text_content?.length || 0) > 400
+        {/* ── LYRICS / WORDS ── the song's lyrics or text. Long ones collapse to a
+            peek so they don't bury the rest of the page; short ones show in full.
+            Shows for everyone when present; admins add/edit/remove inline. */}
+        {(track.text_content || isAdmin) && (() => {
+          const hasText   = !!(track.text_content && track.text_content.trim())
+          const heading   = track.text_content_type === 'lyrics' ? 'Lyrics' : hasText ? 'Words' : 'Lyrics'
+          const isLong    = (track.text_content?.length || 0) > 400
           const collapsed = isLong && !lyricsOpen
           return (
             <div style={{ marginBottom: '48px' }}>
-              <div style={{ fontSize: '11px', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '14px', fontWeight: '600' }}>
-                {track.text_content_type === 'lyrics' ? 'Lyrics' : 'Words'}
-              </div>
-              <div style={{ position: 'relative' }}>
-                <div style={{ fontSize: '16px', color: 'var(--text-secondary)', lineHeight: '1.9', whiteSpace: 'pre-wrap', fontFamily: track.text_content_type === 'lyrics' ? 'Playfair Display, serif' : 'DM Sans, sans-serif', maxWidth: '620px', maxHeight: collapsed ? '150px' : 'none', overflow: 'hidden' }}>
-                  {track.text_content}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', gap: '10px' }}>
+                <div style={{ fontSize: '11px', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '600' }}>
+                  {heading}
                 </div>
-                {collapsed && (
-                  <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '70px', background: 'linear-gradient(to bottom, transparent, var(--bg-primary))', pointerEvents: 'none' }} />
+                {isAdmin && !editingLyrics && hasText && (
+                  <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+                    <button onClick={startEditLyrics} title="Admin: edit the lyrics"
+                      style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '8px', padding: '4px 10px', fontSize: '12px', color: 'var(--text-secondary)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>Edit</button>
+                    <button onClick={removeLyrics} title="Admin: remove the lyrics"
+                      style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '8px', padding: '4px 10px', fontSize: '12px', color: '#dc3c3c', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>Remove</button>
+                  </div>
                 )}
               </div>
-              {isLong && (
-                <button onClick={() => setLyricsOpen(o => !o)}
-                  style={{ marginTop: '12px', background: 'none', border: '1px solid var(--border)', borderRadius: '20px', padding: '7px 16px', fontSize: '13px', fontWeight: '500', color: 'var(--text-secondary)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
-                  {lyricsOpen ? 'Hide lyrics ▴' : 'Show full lyrics ▾'}
+
+              {editingLyrics ? (
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                    <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Type</label>
+                    <select value={lyricsTypeDraft} onChange={e => setLyricsTypeDraft(e.target.value)}
+                      style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '13px', fontFamily: 'DM Sans, sans-serif' }}>
+                      <option value="lyrics">Lyrics (a song)</option>
+                      <option value="description">Description (instrumental)</option>
+                      <option value="story">Story / spoken</option>
+                    </select>
+                  </div>
+                  <textarea value={lyricsDraft} onChange={e => setLyricsDraft(e.target.value)} rows={10}
+                    placeholder="Paste the lyrics or words for this song…"
+                    style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '15px', lineHeight: '1.8', fontFamily: lyricsTypeDraft === 'lyrics' ? 'Playfair Display, serif' : 'DM Sans, sans-serif', boxSizing: 'border-box', resize: 'vertical' }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '12px' }}>
+                    <div style={{ flex: 1 }} />
+                    <button onClick={() => setEditingLyrics(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '13px', fontFamily: 'DM Sans, sans-serif' }}>Cancel</button>
+                    <button onClick={saveLyrics} disabled={savingLyrics} style={{ padding: '9px 20px', borderRadius: '8px', background: 'var(--accent-primary)', color: 'white', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: 600, fontFamily: 'DM Sans, sans-serif' }}>{savingLyrics ? 'Saving…' : 'Save lyrics'}</button>
+                  </div>
+                </div>
+              ) : hasText ? (
+                <>
+                  <div style={{ position: 'relative' }}>
+                    <div style={{ fontSize: '16px', color: 'var(--text-secondary)', lineHeight: '1.9', whiteSpace: 'pre-wrap', fontFamily: track.text_content_type === 'lyrics' ? 'Playfair Display, serif' : 'DM Sans, sans-serif', maxWidth: '620px', maxHeight: collapsed ? '150px' : 'none', overflow: 'hidden' }}>
+                      {track.text_content}
+                    </div>
+                    {collapsed && (
+                      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '70px', background: 'linear-gradient(to bottom, transparent, var(--bg-primary))', pointerEvents: 'none' }} />
+                    )}
+                  </div>
+                  {isLong && (
+                    <button onClick={() => setLyricsOpen(o => !o)}
+                      style={{ marginTop: '12px', background: 'none', border: '1px solid var(--border)', borderRadius: '20px', padding: '7px 16px', fontSize: '13px', fontWeight: '500', color: 'var(--text-secondary)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
+                      {lyricsOpen ? 'Hide lyrics ▴' : 'Show full lyrics ▾'}
+                    </button>
+                  )}
+                </>
+              ) : isAdmin ? (
+                <button onClick={startEditLyrics}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', padding: '18px', borderRadius: '12px', border: '1px dashed var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '14px', fontFamily: 'DM Sans, sans-serif' }}>
+                  ＋ Add lyrics <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>(paste the words for this song)</span>
                 </button>
-              )}
+              ) : null}
             </div>
           )
         })()}

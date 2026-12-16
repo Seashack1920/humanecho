@@ -58,6 +58,7 @@ export function middleware(req: NextRequest) {
     const isAllowed =
       pathname === '/holding' ||
       pathname === '/beta' ||
+      pathname.startsWith('/promo/') ||   // single-song promo / smart-link pages are public
       pathname.startsWith('/store') ||
       pathname.startsWith('/merch') ||
       pathname.startsWith('/shop') ||      // artist shops are shoppable on the porch
@@ -90,6 +91,7 @@ export function middleware(req: NextRequest) {
     pathname === '/reset-password' ||
     pathname.startsWith('/subscribe') ||
     pathname.startsWith('/auth') ||          // Supabase auth callback
+    pathname.startsWith('/promo/') ||         // single-song promo / smart-link pages are public
     pathname.startsWith('/song/') ||          // song pages self-gate (porch songs public)
     pathname.startsWith('/store') ||
     pathname.startsWith('/merch') ||

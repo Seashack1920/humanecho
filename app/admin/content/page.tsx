@@ -130,6 +130,9 @@ export default function AdminContent() {
           <Link href="/admin/radio" style={{ ...s.link, fontSize: '14px' }}>
             🎙 Specialty Albums &amp; DJ Shows
           </Link>
+          <Link href="/admin/promos" style={{ ...s.link, fontSize: '14px' }}>
+            🔗 Promo Links
+          </Link>
           <Link href="/admin/store-orders" style={{ ...s.link, fontSize: '14px' }}>
             🧾 Store Orders
           </Link>
