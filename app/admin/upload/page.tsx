@@ -1097,7 +1097,7 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
   const [trackAudioFile, setTrackAudioFile]         = useState<File | null>(null)
   const [trackImageFile, setTrackImageFile]         = useState<File | null>(null)
   const [trackCanvasFile, setTrackCanvasFile]       = useState<File | null>(null)
-  const [trackMessageFile, setTrackMessageFile]     = useState<File | null>(null)
+  const [trackMessageText, setTrackMessageText]     = useState('')
   const [trackMusicVideoFile, setTrackMusicVideoFile] = useState<File | null>(null)
   const [showPublishing, setShowPublishing]         = useState(false)
   const [savedTrackInfo, setSavedTrackInfo]         = useState<{ title: string; duration: string } | null>(null)
@@ -1221,7 +1221,6 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
 
       const audio      = trackAudioFile      ? await uploadToCloudinary(trackAudioFile, trackFolder, 'video', (p) => setUploadProgress({ label: `Uploading audio: ${track.title}`, percent: p })) : null
       const image      = trackImageFile      ? await uploadToCloudinary(trackImageFile, trackFolder, 'image', (p) => setUploadProgress({ label: `Uploading image: ${track.title}`, percent: p })) : null
-      const message    = trackMessageFile    ? await uploadToCloudinary(trackMessageFile, trackFolder, 'video') : null
       const musicVideo = trackMusicVideoFile ? await uploadToCloudinary(trackMusicVideoFile, trackFolder, 'video') : null
       const canvas     = trackCanvasFile     ? await uploadToCloudinary(trackCanvasFile, `${trackFolder}/canvas`, 'video', (p) => setUploadProgress({ label: `Uploading canvas: ${track.title}`, percent: p })) : null
 
@@ -1235,7 +1234,7 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
         file_format: track.file_format,
         track_image_url: image?.url ?? '', music_video_url: musicVideo?.url ?? '',
         track_canvas_url: canvas?.url ?? null,
-        artist_message_url: message?.url ?? '', text_content: track.text_content,
+        artist_message_text: trackMessageText.trim() || null, text_content: track.text_content,
         tagline: track.tagline?.trim() ? track.tagline.trim().slice(0, 120) : null,
         text_content_type: track.text_content_type,
         price: track.price ? parseFloat(track.price) : null,
@@ -1624,9 +1623,8 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
                   {trackMusicVideoFile && <div style={{ fontSize: '12px', color: 'var(--accent-primary)', marginTop: '4px' }}>✓ {trackMusicVideoFile.name}</div>}
                 </div>
                 <div>
-                  <label style={s.label}>Song Story (optional)</label>
-                  <input type="file" accept="video/*" style={s.fileInput} onChange={e => setTrackMessageFile(e.target.files?.[0] || null)} />
-                  {trackMessageFile && <div style={{ fontSize: '12px', color: 'var(--accent-primary)', marginTop: '4px' }}>✓ {trackMessageFile.name}</div>}
+                  <label style={s.label}>A Word from the Artist (optional)</label>
+                  <textarea style={s.textarea} value={trackMessageText} onChange={e => setTrackMessageText(e.target.value)} placeholder="A short written message from the artist about this song…" />
                 </div>
               </div>
               <div style={s.divider} />
@@ -1696,7 +1694,7 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
                       onClick={() => {
                         const nextNum = String(parseInt(track.track_number || '0') + 1)
                         setTrack({ ...emptyTrack, track_number: nextNum, content_origin: track.content_origin, status: track.status, price: track.price, publisher: track.publisher, copyright_owner: track.copyright_owner, copyright_year: track.copyright_year })
-                        setTrackAudioFile(null); setTrackImageFile(null); setTrackCanvasFile(null); setTrackMessageFile(null); setTrackMusicVideoFile(null); setTrackGenres([])
+                        setTrackAudioFile(null); setTrackImageFile(null); setTrackCanvasFile(null); setTrackMessageText(''); setTrackMusicVideoFile(null); setTrackGenres([])
                         setSavedTrackInfo(null)
                       }}
                     >
