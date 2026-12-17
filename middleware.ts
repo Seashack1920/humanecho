@@ -15,6 +15,9 @@ const BETA_COOKIE = 'he_beta'
 const MEMBER_COOKIE = 'he_member'
 const REF_COOKIE = 'he_ref'
 
+// Gate build marker: bump this to force the edge middleware bundle to recompile
+// so a changed LAUNCH_MODE env value is re-inlined (Vercel caches the bundle and
+// otherwise reuses a stale build-time value). Marker: gate-rev-2
 export function middleware(req: NextRequest) {
   // First-touch referral attribution: remember who sent this visitor (for
   // Phase 2 signup crediting). Set on the first ?ref= we see; don't overwrite.
