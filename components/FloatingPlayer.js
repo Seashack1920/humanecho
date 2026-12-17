@@ -1,7 +1,7 @@
 'use client'
 
 import { usePlayer } from '@/context/PlayerContext'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { playableVideoUrl } from '@/components/HeroMedia'
@@ -9,6 +9,11 @@ import { useDefaultTrackImage } from '@/lib/siteSettings'
 
 export default function FloatingPlayer() {
   const router = useRouter()
+  // On promo smart-link pages the player is playback-only: no links off to the
+  // (gated) song/artist pages, and Share points at the promo itself.
+  const pathname = usePathname()
+  const onPromo = !!pathname && pathname.startsWith('/promo/')
+  const linkCursor = onPromo ? 'default' : 'pointer'
   const {
     currentTrack,
     isPlaying,
@@ -73,17 +78,20 @@ export default function FloatingPlayer() {
   })
 
   const goToArtist = () => {
+    if (onPromo) return   // promo pages stay self-contained
     if (currentTrack.artist_id) router.push(`/artist/${currentTrack.artist_id}`)
   }
 
   const goToSong = () => {
+    if (onPromo) return   // promo pages stay self-contained
     if (currentTrack.id) router.push(`/song/${currentTrack.id}`)
   }
 
   // Share the song someone's listening to right now: native share sheet on
-  // mobile (one tap to any app), copy-link fallback on desktop.
+  // mobile (one tap to any app), copy-link fallback on desktop. On a promo page,
+  // share the promo link itself rather than the (gated) song page.
   const shareSong = async () => {
-    const url = `${window.location.origin}/song/${currentTrack.id}`
+    const url = onPromo ? window.location.href : `${window.location.origin}/song/${currentTrack.id}`
     const text = `${currentTrack.title}${currentTrack.artist_name ? ' — ' + currentTrack.artist_name : ''} on Human Echo`
     if (navigator.share) {
       try { await navigator.share({ title: currentTrack.title, text, url }) } catch { /* dismissed */ }
@@ -120,7 +128,7 @@ export default function FloatingPlayer() {
 
           {/* Album art — a looping Canvas video if the artist set one, else the still.
               Tapping it opens the song page. */}
-          <div onClick={goToSong} title="Open song page" style={{ width: '100%', aspectRatio: '1', borderRadius: '12px', overflow: 'hidden', marginBottom: '16px', background: 'var(--bg-secondary)', cursor: 'pointer' }}>
+          <div onClick={goToSong} title="Open song page" style={{ width: '100%', aspectRatio: '1', borderRadius: '12px', overflow: 'hidden', marginBottom: '16px', background: 'var(--bg-secondary)', cursor: linkCursor }}>
             {canvas
               ? <video src={playableVideoUrl(canvas)} poster={currentTrack.track_image_url || undefined} autoPlay loop muted playsInline
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -135,7 +143,7 @@ export default function FloatingPlayer() {
             <div
               onClick={goToSong}
               title="Open song page"
-              style={{ fontFamily: 'Playfair Display, serif', fontSize: '18px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}
+              style={{ fontFamily: 'Playfair Display, serif', fontSize: '18px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: linkCursor }}
               onMouseEnter={e => e.currentTarget.style.color = 'var(--accent-primary)'}
               onMouseLeave={e => e.currentTarget.style.color = 'var(--text-primary)'}
             >
@@ -144,7 +152,7 @@ export default function FloatingPlayer() {
             {currentTrack.artist_name && (
               <div
                 onClick={goToArtist}
-                style={{ fontSize: '13px', color: 'var(--accent-primary)', cursor: currentTrack.artist_id ? 'pointer' : 'default', fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: currentTrack.artist_id ? 'underline' : 'none' }}
+                style={{ fontSize: '13px', color: 'var(--accent-primary)', cursor: (!onPromo && currentTrack.artist_id) ? 'pointer' : 'default', fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: (!onPromo && currentTrack.artist_id) ? 'underline' : 'none' }}
                 onMouseEnter={e => { if (currentTrack.artist_id) e.currentTarget.style.opacity = '0.8' }}
                 onMouseLeave={e => e.currentTarget.style.opacity = '1'}
               >
@@ -221,7 +229,7 @@ export default function FloatingPlayer() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px' }}>
 
           {/* Thumbnail (◉ badge hints at a Canvas — expand to watch). Opens the song page. */}
-          <div onClick={goToSong} title="Open song page" style={{ position: 'relative', width: '40px', height: '40px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: 'var(--bg-secondary)', cursor: 'pointer' }}>
+          <div onClick={goToSong} title="Open song page" style={{ position: 'relative', width: '40px', height: '40px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: 'var(--bg-secondary)', cursor: linkCursor }}>
             {(currentTrack.track_image_url || defaultImg)
               ? <img src={currentTrack.track_image_url || defaultImg} alt={currentTrack.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>🎵</div>
@@ -234,7 +242,7 @@ export default function FloatingPlayer() {
             <div
               onClick={goToSong}
               title="Open song page"
-              style={{ fontSize: '13px', fontWeight: '500', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}
+              style={{ fontSize: '13px', fontWeight: '500', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: linkCursor }}
               onMouseEnter={e => e.currentTarget.style.color = 'var(--accent-primary)'}
               onMouseLeave={e => e.currentTarget.style.color = 'var(--text-primary)'}
             >
@@ -244,7 +252,7 @@ export default function FloatingPlayer() {
               {currentTrack.artist_name ? (
                 <span
                   onClick={goToArtist}
-                  style={{ cursor: currentTrack.artist_id ? 'pointer' : 'default', textDecoration: currentTrack.artist_id ? 'underline' : 'none' }}
+                  style={{ cursor: (!onPromo && currentTrack.artist_id) ? 'pointer' : 'default', textDecoration: (!onPromo && currentTrack.artist_id) ? 'underline' : 'none' }}
                   onMouseEnter={e => { if (currentTrack.artist_id) e.currentTarget.style.color = 'var(--accent-primary)' }}
                   onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
                 >
