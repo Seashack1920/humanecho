@@ -48,6 +48,7 @@ export default function PromoPage({ slug }: { slug: string }) {
   const [artist, setArtist] = useState<Artist | null>(null)
   const [loading, setLoading]   = useState(true)
   const [notFound, setNotFound] = useState(false)
+  const [isDraftPreview, setIsDraftPreview] = useState(false)
   const [copied, setCopied]     = useState(false)
 
   // Email capture (optional, per-promo)
@@ -59,15 +60,22 @@ export default function PromoPage({ slug }: { slug: string }) {
   useEffect(() => {
     const load = async () => {
       setLoading(true)
-      const { data: p } = await supabase
-        .from('promos')
-        .select('slug, track_id, headline, blurb, cover_url, cta_label, cta_url, collect_email, signup_headline, signup_body, signup_button_label')
-        .eq('slug', slug)
-        .eq('status', 'published')
-        .maybeSingle()
+      const COLS = 'slug, track_id, headline, blurb, cover_url, cta_label, cta_url, collect_email, signup_headline, signup_body, signup_button_label'
+      let { data: p } = await supabase
+        .from('promos').select(COLS).eq('slug', slug).eq('status', 'published').maybeSingle()
+
+      // Draft preview: with no published promo at this slug, an admin can still
+      // see the draft (promos RLS returns it only to is_admin()); ordinary
+      // visitors get nothing and fall through to the not-available screen.
+      let draftPreview = false
+      if (!p) {
+        const { data: draft } = await supabase.from('promos').select(COLS).eq('slug', slug).maybeSingle()
+        if (draft) { p = draft; draftPreview = true }
+      }
 
       if (!p) { setNotFound(true); setLoading(false); return }
       setPromo(p)
+      setIsDraftPreview(draftPreview)
 
       const { data: t } = await supabase
         .from('tracks')
@@ -171,6 +179,13 @@ export default function PromoPage({ slug }: { slug: string }) {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', fontFamily: 'DM Sans, sans-serif', display: 'flex', flexDirection: 'column' }}>
+
+      {/* Draft-preview ribbon — admins only; a visitor never reaches this page while it's a draft. */}
+      {isDraftPreview && (
+        <div style={{ background: '#d4823a', color: '#fff', textAlign: 'center', fontSize: '13px', fontWeight: 600, padding: '8px 16px', letterSpacing: '0.02em' }}>
+          DRAFT PREVIEW — only you can see this. Set it to Published to make the link live.
+        </div>
+      )}
 
       {/* ── HERO ── blurred cover wash behind a centered card */}
       <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px 24px', overflow: 'hidden' }}>
