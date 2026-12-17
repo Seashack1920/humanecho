@@ -184,7 +184,9 @@ export default function SongPage({ id }: { id: string }) {
       if (!trackData) { setNotFound(true); setLoading(false); return }
       setTrack(trackData)
 
-      // ── Access gate (LAUNCH_MODE=subscribers) ──
+      // ── Access gate (NEXT_PUBLIC_LAUNCH_MODE=subscribers) ──
+      // NOTE: this value is inlined into the client bundle at build time, so a
+      // change to NEXT_PUBLIC_LAUNCH_MODE requires this file to recompile.
       // Members/beta (he_member/he_beta cookie) see everything. Anonymous
       // visitors may see a porch-pick song (restricted view) or are sent to the
       // porch. When the gate is off, this whole block is skipped.
