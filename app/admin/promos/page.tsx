@@ -66,7 +66,7 @@ type Promo = {
 
 const emptyPromo = (): Promo => ({
   id: null, slug: '', track_id: '', headline: '', blurb: '', cover_url: '',
-  cta_label: 'Step inside', cta_url: '/welcome', collect_email: true,
+  cta_label: 'Step onto our front porch for more new songs', cta_url: '/welcome', collect_email: true,
   signup_headline: 'Get on the list', signup_body: '', signup_button_label: 'Join the list',
   status: 'draft', view_count: 0,
 })
@@ -106,7 +106,7 @@ export default function AdminPromosPage() {
   const startEdit = (p: any) => {
     setForm({
       id: p.id, slug: p.slug || '', track_id: p.track_id || '', headline: p.headline || '',
-      blurb: p.blurb || '', cover_url: p.cover_url || '', cta_label: p.cta_label || 'Step inside',
+      blurb: p.blurb || '', cover_url: p.cover_url || '', cta_label: p.cta_label || 'Step onto our front porch for more new songs',
       cta_url: p.cta_url || '/welcome', collect_email: !!p.collect_email,
       signup_headline: p.signup_headline || 'Get on the list', signup_body: p.signup_body || '',
       signup_button_label: p.signup_button_label || 'Join the list', status: p.status || 'draft',
@@ -159,7 +159,7 @@ export default function AdminPromosPage() {
       headline: form.headline.trim() || null,
       blurb: form.blurb.trim() || null,
       cover_url: form.cover_url.trim() || null,
-      cta_label: form.cta_label.trim() || 'Step inside',
+      cta_label: form.cta_label.trim() || 'Step onto our front porch for more new songs',
       cta_url: form.cta_url.trim() || '/welcome',
       collect_email: form.collect_email,
       signup_headline: form.signup_headline.trim() || 'Get on the list',

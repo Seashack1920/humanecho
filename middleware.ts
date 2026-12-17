@@ -61,6 +61,10 @@ export function middleware(req: NextRequest) {
     const isAllowed =
       pathname === '/holding' ||
       pathname === '/beta' ||
+      pathname === '/privacy' ||          // legal / info pages stay publicly reachable
+      pathname === '/terms' ||
+      pathname === '/contact' ||
+      pathname === '/guidelines' ||
       pathname.startsWith('/admin') ||    // admin pages self-guard (app/admin/layout.tsx + is_admin() RLS)
       pathname.startsWith('/promo/') ||   // single-song promo / smart-link pages are public
       pathname.startsWith('/store') ||
@@ -93,6 +97,10 @@ export function middleware(req: NextRequest) {
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname === '/reset-password' ||
+    pathname === '/privacy' ||                // legal / info pages stay publicly reachable
+    pathname === '/terms' ||
+    pathname === '/contact' ||
+    pathname === '/guidelines' ||
     pathname.startsWith('/admin') ||          // admin pages self-guard (app/admin/layout.tsx + is_admin() RLS)
     pathname.startsWith('/subscribe') ||
     pathname.startsWith('/auth') ||          // Supabase auth callback
