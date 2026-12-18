@@ -108,7 +108,7 @@ export default function PromoPage({ slug }: { slug: string }) {
   const play = () => {
     if (!track) return
     if (isCurrent) { togglePlay(); return }
-    playTrack({
+    const t = {
       id: track.id,
       title: track.title,
       cloudinary_url: track.cloudinary_url,
@@ -119,7 +119,11 @@ export default function PromoPage({ slug }: { slug: string }) {
       content_origin: track.content_origin,
       track_type: track.track_type,
       duration: track.duration,
-    } as any)
+    }
+    // A promo is a single-song funnel — play ONLY this track. The explicit single-
+    // item queue stops the player from auto-loading the album, which would let ⏭ /
+    // auto-advance stream the album's other (paid) tracks for free.
+    playTrack(t as any, [t as any], 0)
   }
 
   const shareUrl = () => (typeof window !== 'undefined' ? window.location.href : `https://humanechomusic.com/promo/${slug}`)

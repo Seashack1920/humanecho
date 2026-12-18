@@ -302,7 +302,7 @@ export default function SongPage({ id }: { id: string }) {
   const play = () => {
     if (!track) return
     if (isCurrent) { togglePlay(); return }
-    playTrack({
+    const t = {
       id: track.id,
       title: track.title,
       cloudinary_url: track.cloudinary_url,
@@ -313,7 +313,12 @@ export default function SongPage({ id }: { id: string }) {
       content_origin: track.content_origin,
       track_type: track.track_type,
       duration: track.duration,
-    } as any)
+    }
+    // Restricted = a gated non-subscriber on a porch-pick song. Play ONLY this
+    // track: the explicit single-item queue stops the player from auto-loading the
+    // album, which would otherwise let ⏭ / auto-advance stream the album's other
+    // (paid) tracks for free. Members/admins (not restricted) get the full album.
+    playTrack(t as any, restricted ? [t as any] : null, restricted ? 0 : null)
   }
 
   const shareUrl = () => (typeof window !== 'undefined' ? window.location.href : `https://humanechomusic.com/song/${id}`)

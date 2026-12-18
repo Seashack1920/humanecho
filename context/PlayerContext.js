@@ -50,8 +50,16 @@ export function PlayerProvider({ children }) {
       }
     }
 
-    // If track is part of an album and no queue provided, fetch album tracklist
-    if (track.album_id && !trackQueue) {
+    // If track is part of an album and no queue provided, fetch album tracklist.
+    // Access gate backstop: never auto-build an album queue for a gated anonymous
+    // visitor (subscribers mode, no he_member/he_beta cookie). They only reach the
+    // player via a single porch-pick or promo song; an album queue would let the
+    // ⏭ button — and auto-advance when the song ends — stream the album's other
+    // (paid) tracks for free. Members/beta, and gate-off, get the normal queue.
+    const gatedAnon =
+      process.env.NEXT_PUBLIC_LAUNCH_MODE === 'subscribers' &&
+      !(typeof document !== 'undefined' && /(?:^|;\s*)he_(member|beta)=1(?:;|$)/.test(document.cookie))
+    if (track.album_id && !trackQueue && !gatedAnon) {
       supabase.from('tracks')
         .select('id, title, duration, cloudinary_url, track_image_url, content_origin, track_type, album_id, artist_id')
         .eq('album_id', track.album_id)
