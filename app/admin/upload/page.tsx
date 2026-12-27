@@ -347,6 +347,11 @@ const [artistHeroImageFile, setArtistHeroImageFile] = useState<File | null>(null
       if (updates.price !== undefined) updates.price = updates.price ? parseFloat(updates.price) : null
       const { error } = await supabase.from('albums').update(updates).eq('id', albumId)
       if (error) throw error
+      // A price change (to/from $0) flips every track on the album free<->protected.
+      if (updates.price !== undefined) {
+        const { data: albumTracks } = await supabase.from('tracks').select('id').eq('album_id', albumId)
+        await Promise.all((albumTracks || []).map(t => syncTrackAccess(t.id)))
+      }
       await supabase.from('content_genres').delete().eq('content_type', 'album').eq('content_id', albumId)
       if (editingGenres.length > 0) {
         await supabase.from('content_genres').insert(

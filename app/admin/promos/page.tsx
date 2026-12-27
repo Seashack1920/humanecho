@@ -15,6 +15,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
+import { syncTrackAccess } from '@/lib/trackAccess'
 
 const s: Record<string, any> = {
   page:        { maxWidth: '920px', margin: '0 auto', padding: '40px 24px', fontFamily: 'DM Sans, sans-serif' },
@@ -167,6 +168,10 @@ export default function AdminPromosPage() {
       signup_button_label: form.signup_button_label.trim() || 'Join the list',
       status: form.status,
     }
+    // If editing, note the old song so it reverts to protected when the promo moves to a different track.
+    const oldTrackId = form.id
+      ? (await supabase.from('promos').select('track_id').eq('id', form.id).maybeSingle()).data?.track_id
+      : null
     const resp = form.id
       ? await supabase.from('promos').update(payload).eq('id', form.id)
       : await supabase.from('promos').insert(payload)
@@ -177,6 +182,9 @@ export default function AdminPromosPage() {
         : resp.error.message)
       return
     }
+    // Reconcile Cloudinary access: a published promo's song becomes public; a replaced song reverts.
+    const toSync = Array.from(new Set([form.track_id, oldTrackId].filter(Boolean) as string[]))
+    await Promise.all(toSync.map(id => syncTrackAccess(id)))
     setEditing(false); setForm(emptyPromo()); loadAll()
   }
 
@@ -184,6 +192,8 @@ export default function AdminPromosPage() {
     if (!window.confirm(`Delete the promo "${p.headline || trackTitle(p.track_id) || p.slug}"? This cannot be undone.`)) return
     const { error } = await supabase.from('promos').delete().eq('id', p.id)
     if (error) { alert('Could not delete: ' + error.message); return }
+    // Its song reverts to protected (unless it's still a porch pick / on a $0 album).
+    if (p.track_id) await syncTrackAccess(p.track_id)
     loadAll()
   }
 

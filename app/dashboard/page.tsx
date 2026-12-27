@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
+import { syncTrackAccess } from '@/lib/trackAccess'
 import { useRouter } from 'next/navigation'
 import { usePlayer } from '@/context/PlayerContext'
 import { StoriesTab } from './StoriesTab'
@@ -317,6 +318,11 @@ useEffect(() => {
       }
       const { error } = await supabase.from('albums').update(updates).eq('id', albumId)
       if (!error) {
+        // A price change (to/from $0) flips every track on the album free<->protected.
+        if (updates.price !== undefined) {
+          const { data: albumTracks } = await supabase.from('tracks').select('id').eq('album_id', albumId)
+          await Promise.all((albumTracks || []).map(t => syncTrackAccess(t.id)))
+        }
         setAlbums(prev => prev.map(a => a.id === albumId ? { ...a, ...updates } : a))
         setEditingAlbumId(null); setEditAlbum({}); setAlbumCoverFile(null); setAlbumHeroFile(null); setAlbumHeroVideoFile(null)
         setMessage({ type: 'success', text: 'Album updated.' })

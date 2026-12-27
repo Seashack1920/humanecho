@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     // --- Recompute desired access from the free-set rule ---
     const [{ data: porchRow }, { count: promoCount }, { data: album }] = await Promise.all([
       db.from('site_settings').select('value').eq('key', 'porch_picks').maybeSingle(),
-      db.from('promos').select('id', { count: 'exact', head: true }).eq('track_id', trackId),
+      db.from('promos').select('id', { count: 'exact', head: true }).eq('track_id', trackId).eq('status', 'published'),
       track.album_id
         ? db.from('albums').select('price').eq('id', track.album_id).maybeSingle()
         : Promise.resolve({ data: null }),

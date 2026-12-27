@@ -11,6 +11,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
+import { syncTrackAccess } from '@/lib/trackAccess'
 import { setDefaultTrackImageCache } from '@/lib/siteSettings'
 
 type TrackLite = { id: string; title: string; track_image_url: string | null; artist_id: string | null; artist_name?: string }
@@ -77,11 +78,22 @@ export default function SiteSettingsAdmin() {
 
   const savePorch = async () => {
     setSavingPorch(true); setMsg(null)
+    // Capture previously-saved picks so songs REMOVED from the porch get re-protected.
+    const { data: prevRow } = await supabase.from('site_settings').select('value').eq('key', 'porch_picks').maybeSingle()
+    let prevPicks: string[] = []
+    try { prevPicks = prevRow?.value ? JSON.parse(prevRow.value) : [] } catch { prevPicks = [] }
     const { error } = await supabase.from('site_settings')
       .upsert({ key: 'porch_picks', value: JSON.stringify(picks), updated_at: new Date().toISOString() }, { onConflict: 'key' })
+    if (error) { setSavingPorch(false); setMsg({ type: 'error', text: error.message }); return }
+    // Reconcile Cloudinary access for every song added OR removed: added → public, removed → back to protected.
+    const affected = Array.from(new Set([...prevPicks, ...picks]))
+    const failed = (await Promise.all(affected.map(id => syncTrackAccess(id)))).filter(r => !r.ok).length
     setSavingPorch(false)
-    if (error) { setMsg({ type: 'error', text: error.message }); return }
-    setMsg({ type: 'success', text: picks.length ? `Front porch set — ${picks.length} song${picks.length !== 1 ? 's' : ''}.` : 'Front porch cleared — it will fall back to featured/recent songs.' })
+    setMsg({
+      type: failed ? 'error' : 'success',
+      text: (picks.length ? `Front porch set — ${picks.length} song${picks.length !== 1 ? 's' : ''}.` : 'Front porch cleared — it will fall back to featured/recent songs.')
+        + (failed ? ` ⚠ ${failed} song's access didn't sync — click Save again to retry.` : ''),
+    })
   }
 
   const q = filter.trim().toLowerCase()
