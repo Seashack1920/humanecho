@@ -9,6 +9,7 @@ import { usePlayer } from '@/context/PlayerContext'
 import LikeButton from '@/components/LikeButton'
 import { useRouter } from 'next/navigation'
 import JoinBlock from '@/components/JoinBlock'
+import AIDisclosurePanel from '@/components/AIDisclosurePanel'
 import HomeStoryWinners from '@/components/HomeStoryWinners'
 import HomeContestWinners from '@/components/HomeContestWinners'
 import HeroMedia from '@/components/HeroMedia'
@@ -675,6 +676,9 @@ export default function HomePage() {
         <ShareTheEchoPanel profile={profile} />
 
       </div>
+
+      {/* ── AI DISCLOSURE (full-bleed black band, just above the footer) ── */}
+      <AIDisclosurePanel />
 
     </div>
   )
