@@ -3,6 +3,29 @@ import { createContext, useContext, useState, useRef, useEffect, useCallback } f
 import { supabase } from '@/lib/supabase'
 const PlayerContext = createContext(null)
 
+// Resolve a playable audio URL through the signed-delivery route.
+//  • public tracks  → the route returns the plain URL (porch/promo/$0 albums).
+//  • protected      → the route returns a signed URL for a subscriber/owner/admin,
+//                     else 401/403. We FAIL CLOSED on 401/403 (return null → no play).
+//  • network/5xx    → fall back to the stored URL so a transient hiccup still plays
+//                     (harmless once migrated: the old URL is dead, so it just won't).
+async function resolvePlayableSrc(track) {
+  if (!track?.id) return track?.cloudinary_url || null
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch(`/api/stream/${track.id}`, {
+      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+    })
+    if (res.ok) {
+      const j = await res.json().catch(() => null)
+      if (j?.url) return j.url
+    } else if (res.status === 401 || res.status === 403) {
+      return null // not allowed — do not play
+    }
+  } catch { /* network error — fall through to resilience fallback */ }
+  return track.cloudinary_url || null
+}
+
 export function PlayerProvider({ children }) {
   const [currentTrack, setCurrentTrack] = useState(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -87,8 +110,12 @@ export function PlayerProvider({ children }) {
         })
     }
     setCurrentTrack(trackToPlay)
-    audio.src = track.cloudinary_url
-    audio.play().catch(() => {})
+    resolvePlayableSrc(track).then(url => {
+      if (!url) { setIsPlaying(false); return }
+      audio.src = url
+      audio.play().catch(() => {})
+      setIsPlaying(true)
+    })
     setIsPlaying(true)
     setIsExpanded(true)
   }, [currentTrack, isPlaying, queue])
@@ -113,9 +140,13 @@ export function PlayerProvider({ children }) {
       setQueueIndex(nextIndex)
       setCurrentTrack(nextTrack)
       if (audioRef.current) {
-        audioRef.current.src = nextTrack.cloudinary_url
-        audioRef.current.play().catch(() => {})
-        setIsPlaying(true)
+        const audio = audioRef.current
+        resolvePlayableSrc(nextTrack).then(url => {
+          if (!url) { setIsPlaying(false); return }
+          audio.src = url
+          audio.play().catch(() => {})
+          setIsPlaying(true)
+        })
       }
     } else {
       setIsPlaying(false)
@@ -138,9 +169,13 @@ export function PlayerProvider({ children }) {
       setQueueIndex(prevIndex)
       setCurrentTrack(prevTrack)
       if (audioRef.current) {
-        audioRef.current.src = prevTrack.cloudinary_url
-        audioRef.current.play().catch(() => {})
-        setIsPlaying(true)
+        const audio = audioRef.current
+        resolvePlayableSrc(prevTrack).then(url => {
+          if (!url) { setIsPlaying(false); return }
+          audio.src = url
+          audio.play().catch(() => {})
+          setIsPlaying(true)
+        })
       }
     }
   }, [])
