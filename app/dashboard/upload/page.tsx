@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
+import { syncTrackAccess } from '@/lib/trackAccess'
 import BulkTrackUpload from '@/components/BulkTrackUpload'
 
 async function readAudioDuration(file: File): Promise<string> {
@@ -365,9 +366,12 @@ const songStory = trackSongStoryFile
       const genresToSave = trackGenres.length > 0 ? trackGenres : albumGenres
       await saveGenres('track', data.id, genresToSave)
 
+      // Auto-protect: reconcile Cloudinary delivery to the new track's access level.
+      const sync = await syncTrackAccess(data.id)
+
       setSavedTracks(prev => [...prev, { title: data.title, duration: data.duration || '' }])
       setSavedTrackInfo({ title: data.title, duration: data.duration || '' })
-      setMessage(null)
+      setMessage(sync.ok ? null : { type: 'error', text: `Saved, but securing the audio failed (${sync.error}). Edit the track and re-save to retry.` })
     } catch (err) {
       clearTimeout(progressTimeout)
       setUploadProgress(null)

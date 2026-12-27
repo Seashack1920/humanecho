@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { usePlayer } from '@/context/PlayerContext'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
+import { syncTrackAccess } from '@/lib/trackAccess'
 import BulkTrackUpload from '@/components/BulkTrackUpload'
 
 async function readAudioDuration(file: File): Promise<string> {
@@ -392,6 +393,11 @@ const [artistHeroImageFile, setArtistHeroImageFile] = useState<File | null>(null
       if (updates.track_number !== undefined) updates.track_number = updates.track_number ? parseInt(updates.track_number) : null
       const { error } = await supabase.from('tracks').update(updates).eq('id', trackId)
       if (error) throw error
+      // If the audio file was swapped, reconcile Cloudinary delivery (auto-protect).
+      if (editTrackAudioFile) {
+        const sync = await syncTrackAccess(trackId)
+        if (!sync.ok) setMessage({ type: 'error', text: `Audio swapped, but securing it failed (${sync.error}). Re-save to retry.` })
+      }
       await supabase.from('content_genres').delete().eq('content_type', 'track').eq('content_id', trackId)
       if (editingGenres.length > 0) {
         await supabase.from('content_genres').insert(
@@ -1272,8 +1278,11 @@ const [heroVideoFile, setHeroVideoFile]     = useState<File | null>(null)
         )
       }
 
+      // Auto-protect: reconcile Cloudinary delivery to the new track's access level.
+      const sync = await syncTrackAccess(data.id)
+
       setSavedTrackInfo({ title: data.title, duration: data.duration || '' })
-      setMessage(null)
+      setMessage(sync.ok ? null : { type: 'error', text: `Saved, but securing the audio failed (${sync.error}). Edit the track and re-save to retry.` })
     } catch (err) {
       clearTimeout(progressTimeout)
       setUploadProgress(null)

@@ -9,6 +9,7 @@
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
+import { syncTrackAccess } from '@/lib/trackAccess'
 
 type Opt = { id: string; name?: string; title?: string }
 type GenrePickerComponent = React.ComponentType<{
@@ -106,7 +107,7 @@ export default function BulkTrackUpload({
     setBusy(true); setSummary(null)
     const artistName = artists.find(a => a.id === selectedArtistId)?.name || 'unknown'
     const albumTitle = albums.find(a => a.id === selectedAlbumId)?.title || 'singles'
-    let ok = 0, fail = 0
+    let ok = 0, fail = 0, securedFail = 0
     for (const row of pending) {
       if (!row.title.trim()) { updateRow(row.id, { state: 'error', error: 'Title required' }); fail++; continue }
       updateRow(row.id, { state: 'uploading', error: undefined, progress: 0 })
@@ -127,11 +128,14 @@ export default function BulkTrackUpload({
           status: defStatus, content_origin: defOrigin,
         }).select().single()
         if (error) throw error
+        // Auto-protect: reconcile Cloudinary delivery to the new track's access level.
+        const sync = await syncTrackAccess(data.id)
+        if (!sync.ok) { securedFail++; console.warn('sync-access failed for', data.id, sync.error) }
         const g = defGenres.length ? defGenres : (albumGenres || [])
         if (g.length) {
           await supabase.from('content_genres').insert(g.map(genreId => ({ content_type: 'track', content_id: data.id, genre_id: genreId })))
         }
-        updateRow(row.id, { state: 'done', progress: 100 })
+        updateRow(row.id, { state: 'done', progress: 100, error: sync.ok ? undefined : 'uploaded but NOT secured — re-sync needed' })
         onUploaded({ title: data.title, duration: data.duration || '' })
         ok++
       } catch (err) {
@@ -140,7 +144,7 @@ export default function BulkTrackUpload({
       }
     }
     setBusy(false)
-    setSummary({ type: fail ? 'error' : 'success', text: `Uploaded ${ok} track${ok !== 1 ? 's' : ''}${fail ? ` · ${fail} failed — fix and click Upload again` : ''}.` })
+    setSummary({ type: (fail || securedFail) ? 'error' : 'success', text: `Uploaded ${ok} track${ok !== 1 ? 's' : ''}${fail ? ` · ${fail} failed — fix and click Upload again` : ''}${securedFail ? ` · ${securedFail} uploaded but NOT secured (see row notes)` : ''}.` })
   }
 
   const stateIcon = (r: BulkRow) =>
