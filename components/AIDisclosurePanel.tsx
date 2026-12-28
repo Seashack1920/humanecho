@@ -1,6 +1,8 @@
 /**
- * AI Disclosure panel — a full-bleed black band at the bottom of the homepage
- * (just above the footer) that explains Human Echo's three content labels.
+ * AI Disclosure panel — a rounded card near the bottom of the homepage that
+ * explains Human Echo's three content labels. Styled to match the other
+ * homepage blocks (var(--bg-secondary) card, rounded, bordered) and adapts to
+ * the light/dark theme.
  *
  * The three icons are swap-in PNG files in /public/disclosure (512x512,
  * transparent). Replace those files with new artwork (same names) — no code
@@ -8,13 +10,7 @@
  *   /public/disclosure/human.png        → H   · Human
  *   /public/disclosure/ai-assisted.png  → AIA · AI-Assisted
  *   /public/disclosure/ai-generated.png → AI  · AI-Generated
- *
- * This band is intentionally black in both light and dark themes, to match the
- * gold-on-black artwork.
  */
-
-const GOLD = '#E8B54A'
-const CREAM = '#E7DFCF'
 
 const ITEMS = [
   {
@@ -42,22 +38,23 @@ const ITEMS = [
 
 export default function AIDisclosurePanel() {
   return (
-    <section
-      aria-label="AI disclosure labels"
-      style={{
-        width: '100%',
-        background: '#000',
-        borderTop: '1px solid rgba(232,181,74,0.18)',
-      }}
-    >
-      <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '72px 40px 80px' }}>
+    <section style={{ paddingBottom: '80px' }}>
+      <div
+        aria-label="AI disclosure labels"
+        style={{
+          background: 'var(--bg-secondary)',
+          borderRadius: '24px',
+          padding: 'clamp(48px, 6vw, 72px) clamp(28px, 5vw, 48px)',
+          border: '1px solid var(--border)',
+        }}
+      >
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
           <div
             style={{
               fontSize: '12px',
               letterSpacing: '0.22em',
               textTransform: 'uppercase',
-              color: GOLD,
+              color: 'var(--accent-gold)',
               marginBottom: '12px',
             }}
           >
@@ -68,7 +65,7 @@ export default function AIDisclosurePanel() {
               fontFamily: 'Playfair Display, serif',
               fontSize: '26px',
               fontWeight: 700,
-              color: CREAM,
+              color: 'var(--text-primary)',
             }}
           >
             Every release is clearly labeled
@@ -81,6 +78,8 @@ export default function AIDisclosurePanel() {
             gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
             gap: '44px',
             justifyItems: 'center',
+            maxWidth: '1000px',
+            margin: '0 auto',
           }}
         >
           {ITEMS.map(it => (
@@ -97,13 +96,13 @@ export default function AIDisclosurePanel() {
                   fontFamily: 'Playfair Display, serif',
                   fontSize: '22px',
                   fontWeight: 700,
-                  color: GOLD,
+                  color: 'var(--accent-gold)',
                   marginBottom: '10px',
                 }}
               >
                 {it.code} <span style={{ opacity: 0.85 }}>—</span> {it.name}
               </div>
-              <div style={{ fontSize: '15px', lineHeight: 1.6, color: CREAM }}>{it.desc}</div>
+              <div style={{ fontSize: '15px', lineHeight: 1.6, color: 'var(--text-secondary)' }}>{it.desc}</div>
             </div>
           ))}
         </div>

@@ -676,10 +676,10 @@ export default function HomePage() {
         {/* ── SHARE THE ECHO ── */}
         <ShareTheEchoPanel profile={profile} />
 
-      </div>
+        {/* ── AI DISCLOSURE ── */}
+        <AIDisclosurePanel />
 
-      {/* ── AI DISCLOSURE (full-bleed black band, just above the footer) ── */}
-      <AIDisclosurePanel />
+      </div>
 
     </div>
   )
