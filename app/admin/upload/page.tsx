@@ -6,6 +6,7 @@ import { usePlayer } from '@/context/PlayerContext'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
 import { syncTrackAccess } from '@/lib/trackAccess'
 import BulkTrackUpload from '@/components/BulkTrackUpload'
+import OriginMark from '@/components/OriginMark'
 
 async function readAudioDuration(file: File): Promise<string> {
   return new Promise<string>((resolve) => {
@@ -662,7 +663,7 @@ const [artistHeroImageFile, setArtistHeroImageFile] = useState<File | null>(null
                         </span>
                       </div>
                       <div style={s.manageMeta}>
-                        {originEmoji(artist.content_origin)} {artist.content_origin || 'no origin'}
+                        <OriginMark origin={artist.content_origin} size={14} /> {artist.content_origin || 'no origin'}
                         {artist.creator_label ? ` · ${artist.creator_label}` : ' · no label set'}
                         {artist.creator_type?.length
                           ? ` · ${artist.creator_type.map(t => CREATOR_TYPE_LABELS[t] || t).join(', ')}`
@@ -780,7 +781,7 @@ const [artistHeroImageFile, setArtistHeroImageFile] = useState<File | null>(null
                     }
                     <div>
                       <div style={s.manageLabel}>{album.title}</div>
-                      <div style={s.manageMeta}>{album.album_type} · {album.status} · {originEmoji(album.content_origin)} {album.price ? `$${album.price}` : 'no price'}</div>
+                      <div style={s.manageMeta}>{album.album_type} · {album.status} · <OriginMark origin={album.content_origin} size={14} /> {album.price ? `$${album.price}` : 'no price'}</div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
@@ -1014,7 +1015,7 @@ const [artistHeroImageFile, setArtistHeroImageFile] = useState<File | null>(null
                     }
                     <div>
                       <div style={s.manageLabel}>{track.track_number ? `${track.track_number}. ` : ''}{track.title}</div>
-                      <div style={s.manageMeta}>{track.track_type} · {track.status} · {track.duration || 'no duration'} · {originEmoji(track.content_origin)}</div>
+                      <div style={s.manageMeta}>{track.track_type} · {track.status} · {track.duration || 'no duration'} · <OriginMark origin={track.content_origin} size={14} /></div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
                         <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Album:</span>
                         <select
