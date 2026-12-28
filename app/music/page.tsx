@@ -122,11 +122,8 @@ function FeaturedHero({ artists, onPlayArtist }: {
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(10,10,11,0.92) 0%, rgba(10,10,11,0.25) 30%, rgba(10,10,11,0) 60%)' }} />
 
       <div style={{ position: 'relative', zIndex: 10, height: '100%', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'center' : 'flex-end', justifyContent: isMobile ? 'flex-end' : 'center', textAlign: isMobile ? 'center' : 'left', padding: isMobile ? '70px 22px 48px' : '80px 64px 52px', gap: isMobile ? '20px' : '48px', opacity: animating ? 0 : 1, transition: 'opacity 0.3s' }}>
-        {artist.photo_url && (
-          <div style={{ flexShrink: 0, cursor: 'pointer' }} onClick={() => router.push(`/artist/${artist.id}`)}>
-            <img src={artist.photo_url} alt={artist.name} style={{ width: isMobile ? '116px' : '180px', height: isMobile ? '116px' : '180px', borderRadius: '50%', objectFit: 'cover', border: '3px solid rgba(255,255,255,0.3)', boxShadow: '0 16px 48px rgba(0,0,0,0.6)' }} />
-          </div>
-        )}
+        {/* Round profile photo removed from the hero overlay — the hero
+            background image carries the artist; name/bio/CTAs stay. */}
         <div style={{ flex: 1, minWidth: 0, maxWidth: '100%' }}>
           {artist.creator_label && (
             <div style={{ fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-primary)', marginBottom: '10px', fontWeight: '600' }}>
