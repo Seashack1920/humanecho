@@ -8,6 +8,7 @@ import LikeButton from '@/components/LikeButton'
 import BuyButton from '@/components/BuyButton'
 import TipButton from '@/components/TipButton'
 import HeroMedia from '@/components/HeroMedia'
+import OriginMark from '@/components/OriginMark'
 import VideoEmbed from '@/components/VideoEmbed'
 import { useDefaultTrackImage } from '@/lib/siteSettings'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
@@ -559,7 +560,7 @@ export default function SongPage({ id }: { id: string }) {
                       {album.title}
                     </button>
               )}
-              {track.content_origin && <span>{ORIGIN_EMOJI[track.content_origin] || ''} {track.content_origin}</span>}
+              {track.content_origin && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><OriginMark origin={track.content_origin} size={20} />{track.content_origin}</span>}
               {track.duration && <span>{track.duration}</span>}
               <LikeButton contentType="track" contentId={track.id} size="sm" />
             </div>
@@ -684,7 +685,7 @@ export default function SongPage({ id }: { id: string }) {
                       <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
                         {VIDEO_TYPE_LABEL[v.video_type || ''] || 'Video'}
                         {v.filmmaker_name ? ` · ${v.filmmaker_name}` : ''}
-                        {v.content_origin ? ` · ${ORIGIN_EMOJI[v.content_origin] || ''}` : ''}
+                        {v.content_origin && <> · <OriginMark origin={v.content_origin} size={16} /></>}
                       </div>
                     </div>
                     {isAdmin && (
@@ -897,7 +898,7 @@ export default function SongPage({ id }: { id: string }) {
                   </div>
                   <div style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.title}</div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    {o.content_origin ? ORIGIN_EMOJI[o.content_origin] || '' : ''} {o.duration || ''}
+                    <OriginMark origin={o.content_origin} size={16} /> {o.duration || ''}
                   </div>
                 </button>
               ))}

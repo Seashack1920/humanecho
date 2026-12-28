@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { usePlayer } from '@/context/PlayerContext'
 import LikeButton from '@/components/LikeButton'
 import HeroMedia from '@/components/HeroMedia'
+import OriginMark from '@/components/OriginMark'
 import { useDefaultTrackImage } from '@/lib/siteSettings'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -193,6 +194,7 @@ function TrackCard({ track, isCurrent, isPlaying, onPlay }: {
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '4px' }}>
         <div onClick={e => { e.stopPropagation(); router.push(`/song/${track.id}`) }} title="Open song page" style={{ fontFamily: 'Playfair Display, serif', fontSize: '14px', fontWeight: '600', color: isCurrent ? 'var(--accent-primary)' : 'var(--text-primary)', lineHeight: '1.3', marginBottom: '3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0, cursor: 'pointer' }} onMouseEnter={e => e.currentTarget.style.textDecoration = 'underline'} onMouseLeave={e => e.currentTarget.style.textDecoration = 'none'}>{track.title}</div>
+        <OriginMark origin={track.content_origin} size={18} style={{ marginTop: '2px' }} />
         <LikeButton contentType="track" contentId={track.id} size="sm" />
       </div>
       {track.artist && (

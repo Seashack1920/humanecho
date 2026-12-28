@@ -8,6 +8,7 @@ import LikeButton from '@/components/LikeButton'
 import BuyButton from '@/components/BuyButton'
 import TipButton from '@/components/TipButton'
 import HeroMedia from '@/components/HeroMedia'
+import OriginMark from '@/components/OriginMark'
 import { useDefaultTrackImage } from '@/lib/siteSettings'
 
 type Album = {
@@ -102,7 +103,7 @@ function TrackRow({ track, index, isPlaying, isCurrent, onPlay, owned, sellable 
           >{track.title}</div>
           {track.tagline && <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontStyle: 'italic', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{track.tagline}</div>}
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {track.content_origin && <span>{ORIGIN_EMOJI[track.content_origin] || ''}</span>}
+            <OriginMark origin={track.content_origin} size={20} />
             {track.track_canvas_url && <span title="Has a Canvas — open the player to watch" style={{ fontSize: '10px', fontWeight: 600, color: 'var(--accent-primary)', border: '1px solid var(--accent-primary)', borderRadius: '999px', padding: '0 6px', letterSpacing: '0.02em' }}>◉ Canvas</span>}
             {track.text_content && (
               <button onClick={e => { e.stopPropagation(); setExpanded(ex => !ex) }}

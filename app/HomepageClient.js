@@ -5,6 +5,7 @@ import { usePlayer } from '@/context/PlayerContext'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import VideoModal from '@/components/VideoModal'
+import OriginMark from '@/components/OriginMark'
 
 export default function HomepageClient({ albums, artists, tracks }) {
   const { playTrack, currentTrack, isPlaying } = usePlayer()
@@ -56,9 +57,9 @@ const supabase = createClient(
 
   const originBadge = (origin) => {
     const map = {
-      '100% human': '🧑 100% Human',
-      'human+ai': '🧑🤖 Human + AI',
-      'ai generated': '🤖 AI Generated',
+      '100% human': 'Human',
+      'human+ai': 'AI-Assisted',
+      'ai generated': 'AI-Generated',
     }
     return map[origin] || null
   }
@@ -158,11 +159,12 @@ const supabase = createClient(
 
               {featuredAlbum.content_origin && (
                 <div style={{
-                  display: 'inline-block', padding: '4px 12px', borderRadius: '20px',
+                  display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '20px',
                   background: 'var(--bg-secondary)', border: '1px solid var(--border)',
                   fontSize: '11px', color: 'var(--text-muted)',
                   letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '28px',
                 }}>
+                  <OriginMark origin={featuredAlbum.content_origin} size={18} />
                   {originBadge(featuredAlbum.content_origin)}
                 </div>
               )}

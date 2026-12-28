@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { usePlayer } from '@/context/PlayerContext'
 import LikeButton from '@/components/LikeButton'
 import HeroMedia from '@/components/HeroMedia'
+import OriginMark from '@/components/OriginMark'
 import { useDefaultTrackImage } from '@/lib/siteSettings'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -182,7 +183,7 @@ function TrackRow({ track, isPlaying, isCurrent, onPlay }: {
         >{track.title}</div>
         {track.tagline && <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontStyle: 'italic', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{track.tagline}</div>}
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {track.content_origin && <span>{ORIGIN_EMOJI[track.content_origin] || ''}</span>}
+          <OriginMark origin={track.content_origin} size={20} />
           {track.track_canvas_url && <span title="Has a Canvas — open the player to watch" style={{ fontSize: '10px', fontWeight: 600, color: 'var(--accent-primary)', border: '1px solid var(--accent-primary)', borderRadius: '999px', padding: '0 6px', letterSpacing: '0.02em' }}>◉ Canvas</span>}
         </div>
       </div>
@@ -358,7 +359,7 @@ else if (profile?.artist_id === id) setIsOwner(true)
             {artist.creator_label && (
               <div style={{ fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-primary)', marginBottom: '10px', fontWeight: '600', textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}>
                 {artist.creator_label}
-                {artist.content_origin && ` · ${ORIGIN_EMOJI[artist.content_origin] || ''}`}
+                {artist.content_origin && <> · <OriginMark origin={artist.content_origin} size={18} /></>}
               </div>
             )}
             <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: 'clamp(32px, 6vw, 64px)', fontWeight: '700', color: 'white', lineHeight: '1.05', marginBottom: '16px', textShadow: '0 2px 16px rgba(0,0,0,0.75)' }}>

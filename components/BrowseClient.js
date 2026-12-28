@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePlayer } from '@/context/PlayerContext'
+import OriginMark from '@/components/OriginMark'
 import { useDefaultTrackImage } from '@/lib/siteSettings'
 
 export default function BrowseClient({
@@ -23,9 +24,9 @@ export default function BrowseClient({
 
   const originBadge = (origin) => {
     const map = {
-      '100% human': '🧑 Human',
-      'human+ai': '🧑🤖 Human+AI',
-      'ai generated': '🤖 AI',
+      '100% human': 'Human',
+      'human+ai': 'AI-Assisted',
+      'ai generated': 'AI-Generated',
     }
     return map[origin] || null
   }
@@ -133,10 +134,12 @@ export default function BrowseClient({
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                         {album.content_origin && (
                           <span style={{
+                            display: 'inline-flex', alignItems: 'center', gap: '4px',
                             fontSize: '10px', color: 'var(--text-muted)',
                             background: 'var(--bg-secondary)', padding: '2px 6px',
                             borderRadius: '10px', border: '1px solid var(--border)',
                           }}>
+                            <OriginMark origin={album.content_origin} size={16} />
                             {originBadge(album.content_origin)}
                           </span>
                         )}
