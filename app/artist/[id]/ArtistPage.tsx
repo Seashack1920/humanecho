@@ -343,19 +343,11 @@ else if (profile?.artist_id === id) setIsOwner(true)
   </a>
 )}
 
-        <div style={{ position: 'relative', zIndex: 10, maxWidth: '1100px', margin: '0 auto', padding: '28px 48px 52px', display: 'flex', gap: '48px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', zIndex: 10, maxWidth: '1100px', margin: '0 auto', padding: '28px 48px 52px' }}>
 
-          {/* Photo */}
-          <div style={{ flexShrink: 0 }}>
-            {artist.photo_url ? (
-              <img src={artist.photo_url} alt={artist.name} style={{ width: '160px', height: '160px', borderRadius: '50%', objectFit: 'cover', border: '3px solid rgba(255,255,255,0.2)', boxShadow: '0 8px 40px rgba(0,0,0,0.6)' }} />
-            ) : (
-              <div style={{ width: '160px', height: '160px', borderRadius: '50%', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '64px', border: '3px solid rgba(255,255,255,0.1)' }}>🎤</div>
-            )}
-          </div>
-
-          {/* Info */}
-          <div style={{ flex: 1, minWidth: '260px' }}>
+          {/* Info — name + label + share. The round photo, bio and message
+              video now live in the calm intro block directly below the hero. */}
+          <div style={{ maxWidth: '680px' }}>
             {artist.creator_label && (
               <div style={{ fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-primary)', marginBottom: '10px', fontWeight: '600', textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}>
                 {artist.creator_label}
@@ -365,14 +357,8 @@ else if (profile?.artist_id === id) setIsOwner(true)
             <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: 'clamp(32px, 6vw, 64px)', fontWeight: '700', color: 'white', lineHeight: '1.05', marginBottom: '16px', textShadow: '0 2px 16px rgba(0,0,0,0.75)' }}>
               {artist.name}
             </h1>
-            {artist.bio && (
-              <p style={{ fontSize: '16px', color: 'rgba(255,255,255,0.85)', lineHeight: '1.5', maxWidth: '560px', marginBottom: '20px', textShadow: '0 1px 10px rgba(0,0,0,0.7)' }}>
-                {artist.bio}
-              </p>
-            )}
-
             {/* Share buttons */}
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '20px' }}>
               {[
                 { label: '𝕏', href: `https://twitter.com/intent/tweet?url=${encodeURIComponent(typeof window !== 'undefined' ? window.location.href : '')}&text=${encodeURIComponent(`Check out ${artist.name} on Human Echo`)}` },
                 { label: 'f', href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(typeof window !== 'undefined' ? window.location.href : '')}` },
@@ -385,13 +371,40 @@ else if (profile?.artist_id === id) setIsOwner(true)
               ))}
             </div>
           </div>
-
-          {/* Artist message video */}
-          {(artist.artist_profile_video_url || artist.artist_message_url) && (
-            <ArtistMessageVideo url={artist.artist_profile_video_url || artist.artist_message_url!} name={artist.name} />
-          )}
         </div>
       </div>
+
+      {/* ── ARTIST INTRO (directly under the hero, on the normal background:
+          the artist's video first, then the round profile image + message) ── */}
+      {(artist.artist_profile_video_url || artist.artist_message_url || artist.photo_url || artist.bio) && (
+        <div style={{ background: 'var(--bg-primary)' }}>
+          <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '44px 48px 20px' }}>
+
+            {/* Artist video — moved out from over the hero */}
+            {(artist.artist_profile_video_url || artist.artist_message_url) && (
+              <div style={{ display: 'flex', marginBottom: '40px' }}>
+                <ArtistMessageVideo url={artist.artist_profile_video_url || artist.artist_message_url!} name={artist.name} />
+              </div>
+            )}
+
+            {/* Round profile image + the artist's message (bio) */}
+            <div style={{ display: 'flex', gap: '32px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ flexShrink: 0 }}>
+                {artist.photo_url ? (
+                  <img src={artist.photo_url} alt={artist.name} style={{ width: '140px', height: '140px', borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--border)', boxShadow: '0 10px 34px rgba(0,0,0,0.25)' }} />
+                ) : (
+                  <div style={{ width: '140px', height: '140px', borderRadius: '50%', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '56px', border: '3px solid var(--border)' }}>🎤</div>
+                )}
+              </div>
+              {artist.bio && (
+                <p style={{ flex: 1, minWidth: '260px', maxWidth: '640px', fontSize: '17px', lineHeight: '1.65', color: 'var(--text-secondary)', margin: 0 }}>
+                  {artist.bio}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── STICKY NAV PILLS ── */}
       {navPills.length > 0 && (
