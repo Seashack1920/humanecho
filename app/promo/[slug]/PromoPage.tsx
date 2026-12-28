@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { usePlayer } from '@/context/PlayerContext'
 import { useDefaultTrackImage } from '@/lib/siteSettings'
+import OriginMark, { originLabel } from '@/components/OriginMark'
 
 type Promo = {
   slug: string
@@ -33,11 +34,6 @@ type Track = {
 
 type Artist = { id: string; name: string; photo_url: string | null }
 
-const ORIGIN_EMOJI: Record<string, string> = {
-  '100% human': '🧑',
-  'human+ai': '🧑🤖',
-  'ai generated': '🤖',
-}
 
 export default function PromoPage({ slug }: { slug: string }) {
   const { playTrack, togglePlay, currentTrack, isPlaying } = usePlayer()
@@ -209,7 +205,11 @@ export default function PromoPage({ slug }: { slug: string }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '9px', marginBottom: '14px' }}>
               {artist.photo_url && <img src={artist.photo_url} alt={artist.name} style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover' }} />}
               <span style={{ fontSize: '15px', color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}>{artist.name}</span>
-              {track.content_origin && <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)' }}>· {ORIGIN_EMOJI[track.content_origin] || ''} {track.content_origin}</span>}
+              {track.content_origin && originLabel(track.content_origin) && (
+                <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  · <OriginMark origin={track.content_origin} size={14} /> {originLabel(track.content_origin)}
+                </span>
+              )}
             </div>
           )}
 
