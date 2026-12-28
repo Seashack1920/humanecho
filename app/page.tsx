@@ -13,6 +13,7 @@ import AIDisclosurePanel from '@/components/AIDisclosurePanel'
 import HomeStoryWinners from '@/components/HomeStoryWinners'
 import HomeContestWinners from '@/components/HomeContestWinners'
 import HeroMedia from '@/components/HeroMedia'
+import OriginMark from '@/components/OriginMark'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -559,7 +560,7 @@ export default function HomePage() {
                         )}
                       </div>
                       {track.content_origin && (
-                        <div style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(0,0,0,0.7)', borderRadius: '4px', padding: '2px 6px', fontSize: '11px', color: 'white', backdropFilter: 'blur(4px)' }}>{originEmoji(track.content_origin)}</div>
+                        <div style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(0,0,0,0.7)', borderRadius: '6px', padding: '3px', display: 'flex', backdropFilter: 'blur(4px)' }}><OriginMark origin={track.content_origin} size={22} /></div>
                       )}
                       {(track.music_video_url || track.cover_welcome) && (
                         <div style={{ position: 'absolute', bottom: '8px', right: '8px', display: 'flex', gap: '4px' }}>
@@ -617,8 +618,8 @@ export default function HomePage() {
                       : <div style={{ width: '100%', aspectRatio: '1', borderRadius: '50%', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px', border: '2px solid var(--border)' }}>🎤</div>
                     }
                     {artist.content_origin && (
-                      <div style={{ position: 'absolute', bottom: '4px', right: '4px', background: 'var(--bg-primary)', borderRadius: '50%', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', border: '1px solid var(--border)' }}>
-                        {originEmoji(artist.content_origin)}
+                      <div style={{ position: 'absolute', bottom: '4px', right: '4px', background: 'var(--bg-primary)', borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border)' }}>
+                        <OriginMark origin={artist.content_origin} size={18} />
                       </div>
                     )}
                     {hoveredArtist === artist.id && artist.creator_label && (
