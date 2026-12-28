@@ -17,6 +17,11 @@ const MARKS: Record<string, { src: string; label: string }> = {
   'ai generated': { src: '/disclosure/badges/ai-generated.png', label: 'AI-Generated' },
 }
 
+// Friendly display label for a raw content_origin value, e.g. 'human+ai' -> 'AI-Assisted'.
+export function originLabel(origin?: string | null): string {
+  return (origin && MARKS[origin]?.label) || ''
+}
+
 export default function OriginMark({ origin, size = 20, className, style }: OriginMarkProps) {
   const mark = origin ? MARKS[origin] : null
   if (!mark) return null

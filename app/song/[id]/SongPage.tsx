@@ -8,7 +8,7 @@ import LikeButton from '@/components/LikeButton'
 import BuyButton from '@/components/BuyButton'
 import TipButton from '@/components/TipButton'
 import HeroMedia from '@/components/HeroMedia'
-import OriginMark from '@/components/OriginMark'
+import OriginMark, { originLabel } from '@/components/OriginMark'
 import VideoEmbed from '@/components/VideoEmbed'
 import { useDefaultTrackImage } from '@/lib/siteSettings'
 import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
@@ -560,7 +560,7 @@ export default function SongPage({ id }: { id: string }) {
                       {album.title}
                     </button>
               )}
-              {track.content_origin && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><OriginMark origin={track.content_origin} size={20} />{track.content_origin}</span>}
+              {track.content_origin && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><OriginMark origin={track.content_origin} size={20} />{originLabel(track.content_origin)}</span>}
               {track.duration && <span>{track.duration}</span>}
               <LikeButton contentType="track" contentId={track.id} size="sm" />
             </div>
