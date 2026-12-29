@@ -566,6 +566,8 @@ const songStory = trackSongStoryFile
                 genres={genres}
                 albumGenres={albumGenres}
                 GenrePicker={GenrePicker}
+                requireAttestation={!isAdmin}
+                rightsVersion={RIGHTS_VERSION}
                 onUploaded={(t) => setSavedTracks(prev => [...prev, { title: t.title, duration: t.duration }])}
               />
             ) : (

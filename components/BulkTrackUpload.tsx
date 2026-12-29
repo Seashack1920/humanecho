@@ -50,6 +50,7 @@ function readAudioDuration(file: File): Promise<string> {
 
 export default function BulkTrackUpload({
   artists, albums, selectedArtistId, selectedAlbumId, genres, albumGenres, onUploaded, GenrePicker,
+  requireAttestation = false, rightsVersion,
 }: {
   artists: Opt[]
   albums: Opt[]
@@ -59,6 +60,8 @@ export default function BulkTrackUpload({
   albumGenres: string[]
   onUploaded: (t: { title: string; duration: string }) => void
   GenrePicker: GenrePickerComponent
+  requireAttestation?: boolean   // subscriber uploads must affirm they own the rights
+  rightsVersion?: string         // Guidelines/Terms version recorded with the attestation
 }) {
   const slugify = (str: string) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
   const [rows, setRows] = useState<BulkRow[]>([])
@@ -70,6 +73,7 @@ export default function BulkTrackUpload({
   const [busy, setBusy]       = useState(false)
   const [summary, setSummary] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  const [rightsAttested, setRightsAttested] = useState(false)
 
   const titleFromFile = (name: string) =>
     name.replace(/\.[^.]+$/, '').replace(/^\d{1,3}[\s._-]+/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -103,6 +107,7 @@ export default function BulkTrackUpload({
 
   const uploadAll = async () => {
     if (!selectedArtistId) { setSummary({ type: 'error', text: 'No artist selected.' }); return }
+    if (requireAttestation && !rightsAttested) { setSummary({ type: 'error', text: 'Please confirm you own or control all rights to these works.' }); return }
     if (pending.length === 0) return
     setBusy(true); setSummary(null)
     const artistName = artists.find(a => a.id === selectedArtistId)?.name || 'unknown'
@@ -126,6 +131,8 @@ export default function BulkTrackUpload({
           track_image_url: image?.url ?? '',
           price: defPrice ? parseFloat(defPrice) : null,
           status: defStatus, content_origin: defOrigin,
+          rights_attested_at: rightsAttested ? new Date().toISOString() : null,
+          rights_attested_version: rightsAttested ? (rightsVersion ?? null) : null,
         }).select().single()
         if (error) throw error
         // Auto-protect: reconcile Cloudinary delivery to the new track's access level.
@@ -237,8 +244,17 @@ export default function BulkTrackUpload({
             <div style={{ padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px', background: summary.type === 'success' ? 'rgba(43,122,143,0.1)' : 'rgba(220,60,60,0.1)', border: `1px solid ${summary.type === 'success' ? 'var(--accent-primary)' : '#dc3c3c'}`, color: summary.type === 'success' ? 'var(--accent-primary)' : '#dc3c3c' }}>{summary.text}</div>
           )}
 
+          {requireAttestation && (
+            <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '14px 16px', borderRadius: '10px', background: 'var(--bg-card)', border: `1px solid ${rightsAttested ? 'var(--accent-primary)' : 'var(--border)'}`, marginBottom: '16px', cursor: 'pointer' }}>
+              <input type="checkbox" checked={rightsAttested} onChange={e => setRightsAttested(e.target.checked)} disabled={busy} style={{ marginTop: '3px', flexShrink: 0 }} />
+              <span style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                <strong style={{ color: 'var(--text-primary)' }}>I own or control all rights to these works.</strong> They&rsquo;re my original material — not covers, samples, or anyone else&rsquo;s copyrighted work — and I agree to the <a href="/guidelines" target="_blank" style={{ color: 'var(--accent-primary)' }}>Creator Guidelines</a> and <a href="/terms" target="_blank" style={{ color: 'var(--accent-primary)' }}>Terms</a>.
+              </span>
+            </label>
+          )}
+
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button style={s.btn} onClick={uploadAll} disabled={busy || pending.length === 0}>{busy ? 'Uploading…' : `Upload ${pending.length} track${pending.length !== 1 ? 's' : ''}`}</button>
+            <button style={s.btn} onClick={uploadAll} disabled={busy || pending.length === 0 || (requireAttestation && !rightsAttested)}>{busy ? 'Uploading…' : `Upload ${pending.length} track${pending.length !== 1 ? 's' : ''}`}</button>
             <button style={s.btnSecondary} onClick={() => { setRows([]); setSummary(null) }} disabled={busy}>Clear list</button>
           </div>
         </>
