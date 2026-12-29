@@ -7,14 +7,25 @@ import { v2 as cloudinary } from 'cloudinary'
 //
 // Returns a playable URL for a track, deciding by `track_access`:
 //   • public    → the plain Cloudinary URL (porch picks, promo songs, $0 albums).
-//   • protected → only for a subscriber / the owning artist / an admin, and once
-//                 the asset has been converted to Cloudinary `authenticated`
-//                 delivery, a SIGNED URL. A random visitor, a scraped link, or a
-//                 shared playlist can't stream it.
+//   • protected → a SIGNED URL only for an AUTHORIZED caller; everyone else 401/403.
+//                 A random visitor or a scraped link can't stream it.
 //
-// The caller's identity comes from their Supabase JWT (Authorization: Bearer),
-// never from a client-supplied id. Mirrors app/api/stream auth of
-// app/api/product-download/route.ts.
+// Authorized means ANY of:
+//   • a subscriber / the owning artist / an admin (identity from the Supabase JWT
+//     in Authorization: Bearer — never a client-supplied id), OR
+//   • the track sits on a SHARED playlist the caller is viewing, proven server-side:
+//       ?pl=<playlistId>   the track is on that playlist AND the playlist is_public
+//                          (personal shareable playlists).
+//       ?radio=<slug>      the track is an item on that published specialty album /
+//                          DJ show, and the show is public:
+//                            open  → any track on the show plays;
+//                            gated → preview items play for all; the rest need the
+//                                    he_radio_<slug> unlock cookie (set after the
+//                                    visitor gives their email at the gate).
+//     These grants are the one way a protected track streams to an anonymous
+//     visitor, and only ever the specific tracks on that shared page.
+//
+// Mirrors app/api/stream auth of app/api/product-download/route.ts.
 // ---------------------------------------------------------------------------
 
 const db = createClient(
@@ -62,41 +73,85 @@ export async function GET(
       return NextResponse.json({ url: track.cloudinary_url, access: 'public' })
     }
 
-    // --- Protected: must be a subscriber, the owning artist, or an admin. ---
-    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim()
-    if (!token) {
-      return NextResponse.json({ error: 'Members only.' }, { status: 401 })
+    // --- Protected: find any grant that authorizes this stream. ---
+    let authorized = false
+
+    // (a) Shared personal playlist: the track is on a public playlist.
+    //     Two plain lookups (no FK-join embed, which PostgREST won't resolve here).
+    const plId = req.nextUrl.searchParams.get('pl')
+    if (plId) {
+      const { data: pl } = await db
+        .from('playlists')
+        .select('id')
+        .eq('id', plId)
+        .eq('is_public', true)
+        .maybeSingle()
+      if (pl) {
+        const { data: row } = await db
+          .from('playlist_tracks')
+          .select('id')
+          .eq('playlist_id', plId)
+          .eq('track_id', trackId)
+          .maybeSingle()
+        if (row) authorized = true
+      }
     }
 
-    const { data: { user }, error: authErr } = await db.auth.getUser(token)
-    if (authErr || !user) {
-      return NextResponse.json({ error: 'Members only.' }, { status: 401 })
+    // (b) Shared specialty album / DJ show.
+    const radioSlug = (req.nextUrl.searchParams.get('radio') || '').toLowerCase().replace(/[^a-z0-9-]/g, '')
+    if (!authorized && radioSlug) {
+      const { data: show } = await db
+        .from('radio_playlists')
+        .select('id, status, access_mode, expires_at')
+        .eq('slug', radioSlug)
+        .maybeSingle()
+      const publicShow = show && show.status === 'published' &&
+        (show.access_mode === 'gated' || show.access_mode === 'open')
+      const notExpired = !show?.expires_at || new Date(show.expires_at) > new Date()
+      if (publicShow && notExpired) {
+        const { data: item } = await db
+          .from('radio_playlist_items')
+          .select('is_preview')
+          .eq('playlist_id', show!.id)
+          .eq('track_id', trackId)
+          .eq('item_type', 'track')
+          .maybeSingle()
+        if (item) {
+          if (show!.access_mode === 'open') authorized = true
+          else if (item.is_preview) authorized = true           // gated: free preview song
+          else if (req.cookies.get(`he_radio_${radioSlug}`)?.value === '1') authorized = true // unlocked by email
+        }
+      }
     }
 
-    const { data: profile } = await db
-      .from('profiles')
-      .select('is_subscriber, role, artist_id')
-      .eq('id', user.id)
-      .maybeSingle()
+    // (c) A subscriber, the owning artist, or an admin (identity from the JWT).
+    if (!authorized) {
+      const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim()
+      if (token) {
+        const { data: { user }, error: authErr } = await db.auth.getUser(token)
+        if (!authErr && user) {
+          const { data: profile } = await db
+            .from('profiles')
+            .select('is_subscriber, role, artist_id')
+            .eq('id', user.id)
+            .maybeSingle()
+          if (profile?.is_subscriber || profile?.role === 'admin' ||
+              (!!profile?.artist_id && profile.artist_id === track.artist_id)) {
+            authorized = true
+          }
+        }
+      }
+    }
 
-    const isSubscriber = !!profile?.is_subscriber
-    const isAdmin = profile?.role === 'admin'
-    const isOwner = !!profile?.artist_id && profile.artist_id === track.artist_id
-
-    if (!isSubscriber && !isAdmin && !isOwner) {
+    if (!authorized) {
       return NextResponse.json({ error: 'This song is for members.' }, { status: 403 })
     }
 
     // Authorized. If the asset hasn't been converted to authenticated delivery
     // yet (migration still pending), serve the plain URL — the app-layer gate
     // above still applies. Once converted, serve a signed URL.
-    if (!track.cloudinary_authenticated) {
-      return NextResponse.json({ url: track.cloudinary_url, access: 'protected', signed: false })
-    }
-
     const publicId = track.cloudinary_public_id
-    if (!publicId) {
-      // No public_id to sign with — fall back to the stored URL for an authorized user.
+    if (!track.cloudinary_authenticated || !publicId) {
       return NextResponse.json({ url: track.cloudinary_url, access: 'protected', signed: false })
     }
 

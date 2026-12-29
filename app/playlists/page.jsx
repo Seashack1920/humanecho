@@ -171,9 +171,10 @@ export default function PlaylistBuilder() {
         if (!user) return setAuthState('anon')
         setUserId(user.id)
         const { data: profile } = await supabase
-          .from('profiles').select('is_subscriber').eq('id', user.id).single()
+          .from('profiles').select('is_subscriber, role').eq('id', user.id).single()
         if (off) return
-        setAuthState(profile?.is_subscriber ? 'ok' : 'not_subscribed')
+        // Subscribers build playlists; admins can too (full access).
+        setAuthState(profile?.is_subscriber || profile?.role === 'admin' ? 'ok' : 'not_subscribed')
       } catch { if (!off) setAuthState('anon') }
     })()
     return () => { off = true }

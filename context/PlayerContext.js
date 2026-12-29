@@ -13,7 +13,11 @@ async function resolvePlayableSrc(track) {
   if (!track?.id) return track?.cloudinary_url || null
   try {
     const { data: { session } } = await supabase.auth.getSession()
-    const res = await fetch(`/api/stream/${track.id}`, {
+    // A track played from a shared playlist / specialty-album page carries a
+    // `streamGrant` query string (e.g. "pl=<id>" or "radio=<slug>") that lets the
+    // stream route authorize this specific track for an anonymous visitor.
+    const grant = typeof track.streamGrant === 'string' && track.streamGrant ? `?${track.streamGrant}` : ''
+    const res = await fetch(`/api/stream/${track.id}${grant}`, {
       headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
     })
     if (res.ok) {
