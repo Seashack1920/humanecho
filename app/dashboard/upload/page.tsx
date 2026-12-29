@@ -7,6 +7,10 @@ import { uploadToCloudinary } from '@/lib/cloudinaryUpload'
 import { syncTrackAccess } from '@/lib/trackAccess'
 import BulkTrackUpload from '@/components/BulkTrackUpload'
 
+// Version of the Creator Guidelines / Terms a creator attests to at upload.
+// Bump when those documents change materially.
+const RIGHTS_VERSION = '2026-12-29'
+
 async function readAudioDuration(file: File): Promise<string> {
   return new Promise<string>((resolve) => {
     try {
@@ -193,6 +197,7 @@ const [trackMusicVideoFile, setTrackMusicVideoFile] = useState<File | null>(null
   const slugify = (str: string) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
 
   const [isAdmin, setIsAdmin] = useState(false)
+  const [rightsAttested, setRightsAttested] = useState(false)
 
   useEffect(() => {
     const init = async () => {
@@ -290,6 +295,7 @@ const [trackMusicVideoFile, setTrackMusicVideoFile] = useState<File | null>(null
   const handleTrackSave = async (addAnother = false) => {
     if (!track.title)          return setMessage({ type: 'error', text: 'Track title is required' })
     if (!track.content_origin) return setMessage({ type: 'error', text: 'Content origin is required' })
+    if (!isAdmin && !rightsAttested) return setMessage({ type: 'error', text: 'Please confirm you own or control all rights to this work.' })
     setLoading(true); setMessage(null)
 
     const progressTimeout = setTimeout(() => setUploadProgress(null), 5000)
@@ -352,6 +358,8 @@ const songStory = trackSongStoryFile
         music_video_url: musicVideo?.url ?? null,
         mood_tags: track.mood_tags.length > 0 ? track.mood_tags : null,
         coach_categories: track.coach_categories.length > 0 ? track.coach_categories : null,
+        rights_attested_at: rightsAttested ? new Date().toISOString() : null,
+        rights_attested_version: rightsAttested ? RIGHTS_VERSION : null,
       }).select().single()
 
       clearTimeout(progressTimeout)
@@ -797,12 +805,22 @@ const songStory = trackSongStoryFile
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' as const }}>
-                <button style={s.btnSecondary} onClick={() => setStep(2)}>← Back</button>
-                <button style={s.btn} onClick={() => handleTrackSave(false)} disabled={loading}>
-                  {loading ? 'Uploading...' : 'Save Track'}
-                </button>
-              </div>
+              <>
+                {!isAdmin && (
+                  <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '14px 16px', borderRadius: '10px', background: 'var(--bg-card)', border: `1px solid ${rightsAttested ? 'var(--accent-primary)' : 'var(--border)'}`, marginBottom: '14px', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={rightsAttested} onChange={e => setRightsAttested(e.target.checked)} style={{ marginTop: '3px', flexShrink: 0 }} />
+                    <span style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                      <strong style={{ color: 'var(--text-primary)' }}>I own or control all rights to this work.</strong> It&rsquo;s my original material — not a cover, sample, or anyone else&rsquo;s copyrighted work — and I agree to the <a href="/guidelines" target="_blank" style={{ color: 'var(--accent-primary)' }}>Creator Guidelines</a> and <a href="/terms" target="_blank" style={{ color: 'var(--accent-primary)' }}>Terms</a>.
+                    </span>
+                  </label>
+                )}
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' as const }}>
+                  <button style={s.btnSecondary} onClick={() => setStep(2)}>← Back</button>
+                  <button style={s.btn} onClick={() => handleTrackSave(false)} disabled={loading || (!isAdmin && !rightsAttested)}>
+                    {loading ? 'Uploading...' : 'Save Track'}
+                  </button>
+                </div>
+              </>
             )}
             </>
             )}

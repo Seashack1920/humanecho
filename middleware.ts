@@ -17,7 +17,7 @@ const REF_COOKIE = 'he_ref'
 
 // Gate build marker: bump this to force the edge middleware bundle to recompile
 // so a changed LAUNCH_MODE env value is re-inlined (Vercel caches the bundle and
-// otherwise reuses a stale build-time value). Marker: gate-rev-3
+// otherwise reuses a stale build-time value). Marker: gate-rev-4
 export function middleware(req: NextRequest) {
   // First-touch referral attribution: remember who sent this visitor (for
   // Phase 2 signup crediting). Set on the first ?ref= we see; don't overwrite.
@@ -63,6 +63,7 @@ export function middleware(req: NextRequest) {
       pathname === '/beta' ||
       pathname === '/privacy' ||          // legal / info pages stay publicly reachable
       pathname === '/terms' ||
+      pathname === '/dmca' ||
       pathname === '/contact' ||
       pathname === '/guidelines' ||
       pathname.startsWith('/admin') ||    // admin pages self-guard (app/admin/layout.tsx + is_admin() RLS)
@@ -101,6 +102,7 @@ export function middleware(req: NextRequest) {
     pathname === '/reset-password' ||
     pathname === '/privacy' ||                // legal / info pages stay publicly reachable
     pathname === '/terms' ||
+    pathname === '/dmca' ||
     pathname === '/contact' ||
     pathname === '/guidelines' ||
     pathname.startsWith('/admin') ||          // admin pages self-guard (app/admin/layout.tsx + is_admin() RLS)

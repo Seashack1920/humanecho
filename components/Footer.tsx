@@ -62,6 +62,7 @@ const LEGAL_LINKS = [
   { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms of Use', href: '/terms' },
   { label: 'Creator Guidelines', href: '/guidelines' },
+  { label: 'Copyright / DMCA', href: '/dmca' },
   { label: 'Contact', href: '/contact' },
 ]
 
