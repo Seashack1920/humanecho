@@ -13,6 +13,8 @@ import { usd } from '@/lib/patrons'
 
 const dollarsToCents = (v: string) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.round(n * 100) : null }
 const centsToDollars = (c: number | null | undefined) => (c == null ? '' : String(c / 100))
+const usdc = (c: number | null | undefined) => (c == null ? '$0' : (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: c % 100 === 0 ? 0 : 2 }))
+const CHECKOUT_ON = ['on', 'test', 'live'].includes((process.env.NEXT_PUBLIC_PATRON_CHECKOUT || '').toLowerCase())
 
 type Campaign = any
 type Milestone = any
@@ -25,6 +27,7 @@ export default function AdminPatrons() {
   const [milestones, setMilestones] = useState<Milestone[]>([])
   const [rewards, setRewards] = useState<Reward[]>([])
   const [posts, setPosts] = useState<Post[]>([])
+  const [contribs, setContribs] = useState<any[]>([])
   const [followers, setFollowers] = useState(0)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
@@ -36,13 +39,14 @@ export default function AdminPatrons() {
 
   const selectCampaign = useCallback(async (c: Campaign) => {
     setSel(c)
-    const [{ data: ms }, { data: rs }, { data: ps }, { count }] = await Promise.all([
+    const [{ data: ms }, { data: rs }, { data: ps }, { count }, { data: cons }] = await Promise.all([
       supabase.from('patron_milestones').select('*').eq('campaign_id', c.id).order('position'),
       supabase.from('patron_rewards').select('*').eq('campaign_id', c.id).order('position'),
       supabase.from('patron_journal_posts').select('*').eq('campaign_id', c.id).order('created_at', { ascending: false }),
       supabase.from('patron_follows').select('id', { count: 'exact', head: true }).eq('campaign_id', c.id),
+      supabase.from('patron_contributions').select('*').eq('campaign_id', c.id).order('created_at', { ascending: false }),
     ])
-    setMilestones(ms || []); setRewards(rs || []); setPosts(ps || []); setFollowers(count || 0)
+    setMilestones(ms || []); setRewards(rs || []); setPosts(ps || []); setFollowers(count || 0); setContribs(cons || [])
   }, [])
 
   useEffect(() => { loadCampaigns() }, [loadCampaigns])
@@ -146,7 +150,7 @@ export default function AdminPatrons() {
         <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: '32px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>The Patron&rsquo;s Circle</h1>
         <a href="/patrons" target="_blank" style={{ fontSize: '13px', color: 'var(--accent-primary)' }}>View public page ↗</a>
       </div>
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>Phase 1 — build productions and content. Patron support (live payments) activates in a later phase.</p>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>Build productions, milestones, rewards and journal. Live patron payments stay off until the PATRON_CHECKOUT env flags are enabled (currently <strong style={{ color: CHECKOUT_ON ? 'var(--accent-primary)' : 'var(--text-secondary)' }}>{CHECKOUT_ON ? 'ON' : 'OFF'}</strong>).</p>
 
       {msg && <div style={{ padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px', background: msg.type === 'ok' ? 'rgba(43,122,143,0.12)' : 'rgba(220,60,60,0.12)', color: msg.type === 'ok' ? 'var(--accent-primary)' : '#dc3c3c' }}>{msg.text}</div>}
 
@@ -190,9 +194,13 @@ export default function AdminPatrons() {
                 <Field label="Content origin"><select style={s.input} value={sel.content_origin || ''} onChange={e => patch('content_origin', e.target.value || null)}><option value="">— none —</option><option value="100% human">100% Human</option><option value="human+ai">Human + AI</option><option value="ai generated">AI Generated</option></select></Field>
                 <Field label="Status"><select style={s.input} value={sel.status || 'draft'} onChange={e => patch('status', e.target.value)}><option value="draft">Draft (hidden)</option><option value="published">Published (public)</option><option value="closed">Closed</option></select></Field>
               </div>
-              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '6px', padding: '10px 12px', borderRadius: '8px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>🔒 Patron support (live payments): <strong style={{ color: 'var(--text-secondary)' }}>Opens in a later phase</strong> — the public page shows a Follow prompt for now.</span>
-              </div>
+              <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginTop: '6px', padding: '12px 14px', borderRadius: '8px', background: 'var(--bg-card)', border: '1px solid var(--border)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={!!sel.funding_enabled} onChange={e => patch('funding_enabled', e.target.checked)} style={{ marginTop: '3px' }} />
+                <span style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <strong style={{ color: 'var(--text-primary)' }}>Accept patron support</strong> on the public page (shows the pledge form instead of just Follow).
+                  <br /><span style={{ color: CHECKOUT_ON ? 'var(--accent-primary)' : 'var(--text-muted)' }}>Site-wide checkout is <strong>{CHECKOUT_ON ? 'ON' : 'OFF'}</strong>{CHECKOUT_ON ? '' : ' — payments stay disabled until the PATRON_CHECKOUT env flags are set, even with this ticked.'}</span>
+                </span>
+              </label>
               <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
                 <button style={s.btn} onClick={saveCampaign}>Save details</button>
                 <button style={s.btnGhost} onClick={deleteCampaign}>Delete campaign</button>
@@ -262,6 +270,27 @@ export default function AdminPatrons() {
                 </div>
               ))}
               <button style={s.btnGhost} onClick={addPost}>+ Add update</button>
+            </section>
+
+            {/* Contribution ledger */}
+            <section style={s.card}>
+              <div style={s.h}>Contributions{contribs.length > 0 && <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: '12px' }}> · {usdc(contribs.filter(c => c.status === 'succeeded').reduce((n, c) => n + (c.amount_minor || 0), 0))} raised from {contribs.filter(c => c.status === 'succeeded').length} pledge{contribs.filter(c => c.status === 'succeeded').length !== 1 ? 's' : ''}</span>}</div>
+              {contribs.length === 0 ? (
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No contributions yet. Verified pledges appear here once patron support is live.</div>
+              ) : (
+                contribs.map(c => (
+                  <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', color: 'var(--text-primary)' }}>{c.is_anonymous ? 'Anonymous' : (c.recognition_name || c.backer_name || c.backer_email || 'Patron')}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{new Date(c.created_at).toLocaleString()}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>{usdc(c.amount_minor)}</div>
+                      <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: c.status === 'succeeded' ? 'var(--accent-primary)' : 'var(--text-muted)' }}>{c.status}</div>
+                    </div>
+                  </div>
+                ))
+              )}
             </section>
           </div>
         )}

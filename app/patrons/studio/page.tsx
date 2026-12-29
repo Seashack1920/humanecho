@@ -5,28 +5,48 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useCurrentUser } from '@/lib/useCurrentUser'
-import { PATRON_GOLD, kindLabel } from '@/lib/patrons'
+import { PATRON_GOLD, kindLabel, usd } from '@/lib/patrons'
 
 type Followed = { id: string; slug: string; kind: string; title: string; subtitle: string | null; cover_url: string | null }
+type Contribution = { id: string; amount_minor: number; status: string; created_at: string; campaign_id: string; reward_id: string | null }
 
 export default function PatronStudio() {
   const router = useRouter()
   const { loading: authLoading, signedIn, user } = useCurrentUser()
   const [loading, setLoading] = useState(true)
   const [followed, setFollowed] = useState<Followed[]>([])
+  const [contribs, setContribs] = useState<Contribution[]>([])
+  const [titles, setTitles] = useState<Record<string, string>>({})
+  const [rewardNames, setRewardNames] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (authLoading) return
     if (!signedIn || !user) { setLoading(false); return }
     ;(async () => {
-      const { data: follows } = await supabase.from('patron_follows').select('campaign_id').eq('user_id', user.id)
-      const ids = (follows || []).map(f => f.campaign_id)
-      if (ids.length === 0) { setFollowed([]); setLoading(false); return }
-      const { data: cs } = await supabase
-        .from('patron_campaigns')
-        .select('id, slug, kind, title, subtitle, cover_url')
-        .in('id', ids)
-      setFollowed((cs || []).map((c: any) => ({ id: c.id, slug: c.slug, kind: c.kind, title: c.title, subtitle: c.subtitle, cover_url: c.cover_url })))
+      const [{ data: follows }, { data: cons }] = await Promise.all([
+        supabase.from('patron_follows').select('campaign_id').eq('user_id', user.id),
+        supabase.from('patron_contributions').select('id, amount_minor, status, created_at, campaign_id, reward_id').eq('user_id', user.id).order('created_at', { ascending: false }),
+      ])
+      const followIds = (follows || []).map(f => f.campaign_id)
+      const contribList = (cons || []) as Contribution[]
+      setContribs(contribList)
+
+      // Campaign titles for both followed + supported productions.
+      const campIds = Array.from(new Set([...followIds, ...contribList.map(c => c.campaign_id)]))
+      if (campIds.length) {
+        const { data: cs } = await supabase.from('patron_campaigns').select('id, slug, kind, title, subtitle, cover_url').in('id', campIds)
+        const tmap: Record<string, string> = {}
+        ;(cs || []).forEach((c: any) => { tmap[c.id] = c.title })
+        setTitles(tmap)
+        setFollowed((cs || []).filter((c: any) => followIds.includes(c.id)).map((c: any) => ({ id: c.id, slug: c.slug, kind: c.kind, title: c.title, subtitle: c.subtitle, cover_url: c.cover_url })))
+      }
+      const rewardIds = contribList.map(c => c.reward_id).filter(Boolean) as string[]
+      if (rewardIds.length) {
+        const { data: rs } = await supabase.from('patron_rewards').select('id, title').in('id', rewardIds)
+        const rmap: Record<string, string> = {}
+        ;(rs || []).forEach((r: any) => { rmap[r.id] = r.title })
+        setRewardNames(rmap)
+      }
       setLoading(false)
     })()
   }, [authLoading, signedIn, user])
@@ -73,11 +93,31 @@ export default function PatronStudio() {
         </div>
       )}
 
-      {/* Patronage & rewards — placeholder until Phase 2 */}
+      {/* Patronage & rewards */}
       <h2 style={{ fontFamily: 'Playfair Display, serif', fontSize: '22px', color: 'var(--text-primary)', marginBottom: '16px' }}>Your patronage &amp; rewards</h2>
-      <div style={{ padding: '32px', borderRadius: '14px', background: 'var(--bg-secondary)', border: '1px dashed var(--border)', color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.7 }}>
-        When patron support opens, the productions you back and the rewards you unlock will appear here — separate from your music subscription.
-      </div>
+      {contribs.length === 0 ? (
+        <div style={{ padding: '32px', borderRadius: '14px', background: 'var(--bg-secondary)', border: '1px dashed var(--border)', color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.7 }}>
+          When patron support opens, the productions you back and the rewards you unlock will appear here — separate from your music subscription.
+        </div>
+      ) : (
+        <div style={{ borderRadius: '14px', background: 'var(--bg-secondary)', border: '1px solid var(--border)', overflow: 'hidden' }}>
+          {contribs.map((c, i) => (
+            <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '16px 20px', borderTop: i ? '1px solid var(--border)' : 'none' }}>
+              <div>
+                <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>{titles[c.campaign_id] || 'A production'}</div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                  {new Date(c.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+                  {c.reward_id && rewardNames[c.reward_id] ? ` · ${rewardNames[c.reward_id]}` : ''}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>{usd(c.amount_minor)}</div>
+                <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: c.status === 'succeeded' ? PATRON_GOLD : c.status === 'refunded' ? 'var(--text-muted)' : 'var(--text-muted)' }}>{c.status === 'succeeded' ? 'Supported' : c.status}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

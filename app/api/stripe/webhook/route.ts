@@ -10,6 +10,31 @@ const supabase = createClient(
   (process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder-service-key')
 )
 
+// Patron's Circle: recompute a milestone's raised total + backer count from the
+// authoritative ledger (succeeded contributions only). Idempotent, so webhook
+// retries, out-of-order delivery and refunds all reconcile to the right number.
+async function recomputePatronMilestone(milestoneId: string | null | undefined) {
+  if (!milestoneId) return
+  const { data: rows } = await supabase
+    .from('patron_contributions')
+    .select('amount_minor, user_id')
+    .eq('milestone_id', milestoneId)
+    .eq('status', 'succeeded')
+  const raised = (rows || []).reduce((s, r) => s + (r.amount_minor || 0), 0)
+  const backers = new Set((rows || []).map(r => r.user_id).filter(Boolean)).size
+  await supabase.from('patron_milestones').update({ raised_minor: raised, backer_count: backers }).eq('id', milestoneId)
+}
+
+async function recomputePatronReward(rewardId: string | null | undefined) {
+  if (!rewardId) return
+  const { count } = await supabase
+    .from('patron_contributions')
+    .select('id', { count: 'exact', head: true })
+    .eq('reward_id', rewardId)
+    .eq('status', 'succeeded')
+  await supabase.from('patron_rewards').update({ claimed: count || 0 }).eq('id', rewardId)
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.text()
   const sig  = req.headers.get('stripe-signature')!
@@ -254,6 +279,57 @@ export async function POST(req: NextRequest) {
           break
         }
 
+        // Patron's Circle pledge (reward-based support to the platform). Account-first,
+        // so supabase_user_id is always present. The contribution ledger is authoritative;
+        // we derive milestone/reward progress from it (idempotent on retries).
+        if (session.mode === 'payment' && md.kind === 'patron_pledge') {
+          if (!md.supabase_user_id || !md.campaign_id || !md.milestone_id) { console.error('Patron pledge missing ids'); break }
+
+          // Idempotency log keyed on the Stripe event id.
+          await supabase.from('patron_payment_events').upsert(
+            { stripe_event_id: event.id, event_type: event.type },
+            { onConflict: 'stripe_event_id', ignoreDuplicates: true }
+          )
+
+          await supabase.from('patron_contributions').upsert({
+            campaign_id:  md.campaign_id,
+            milestone_id: md.milestone_id,
+            reward_id:    md.reward_id || null,
+            user_id:      md.supabase_user_id,
+            backer_email: session.customer_details?.email || session.customer_email || null,
+            backer_name:  session.customer_details?.name || null,
+            amount_minor: session.amount_total || 0,
+            currency:     session.currency || 'usd',
+            status:       'succeeded',
+            stripe_session_id:     session.id,
+            stripe_payment_intent: session.payment_intent as string,
+            is_anonymous:   md.is_anonymous === '1',
+            recognition_name: md.recognition_name || null,
+            message:        md.backer_message || null,
+          }, { onConflict: 'stripe_session_id', ignoreDuplicates: true })
+
+          const { data: contrib } = await supabase.from('patron_contributions').select('id').eq('stripe_session_id', session.id).maybeSingle()
+
+          // Grant the reward entitlement (idempotent on contribution+reward).
+          if (contrib && md.reward_id) {
+            await supabase.from('patron_entitlements').upsert(
+              { user_id: md.supabase_user_id, contribution_id: contrib.id, reward_id: md.reward_id, state: 'granted' },
+              { onConflict: 'contribution_id,reward_id', ignoreDuplicates: true }
+            )
+          }
+
+          // A patron follows the production.
+          await supabase.from('patron_follows').upsert(
+            { user_id: md.supabase_user_id, campaign_id: md.campaign_id },
+            { onConflict: 'user_id,campaign_id', ignoreDuplicates: true }
+          )
+
+          await recomputePatronMilestone(md.milestone_id)
+          await recomputePatronReward(md.reward_id)
+          console.log(`Patron pledge recorded: $${(session.amount_total || 0) / 100} to campaign ${md.campaign_id}`)
+          break
+        }
+
         // Subscription checkout: save the Stripe customer ID for the portal.
         if (md.supabase_user_id && session.customer) {
           await supabase.from('profiles').update({
@@ -279,6 +355,31 @@ export async function POST(req: NextRequest) {
         } else {
           console.log(`Artist ${artistId} onboarding status: ${isReady ? 'COMPLETE' : 'incomplete'}`)
         }
+        break
+      }
+
+      // ── Refund (Patron's Circle reconciliation) ──────────────────────────────
+      case 'charge.refunded': {
+        const charge = event.data.object as Stripe.Charge
+        const pi = charge.payment_intent as string
+        if (!pi) break
+        const { data: contrib } = await supabase
+          .from('patron_contributions')
+          .select('id, milestone_id, reward_id, status')
+          .eq('stripe_payment_intent', pi)
+          .maybeSingle()
+        if (!contrib) break // not a patron pledge — ignore
+
+        const refundId = charge.refunds?.data?.[0]?.id || `${charge.id}_refund`
+        await supabase.from('patron_refunds').upsert(
+          { contribution_id: contrib.id, stripe_refund_id: refundId, amount_minor: charge.amount_refunded || 0, status: 'refunded' },
+          { onConflict: 'stripe_refund_id', ignoreDuplicates: true }
+        )
+        await supabase.from('patron_contributions').update({ status: 'refunded' }).eq('id', contrib.id)
+        await supabase.from('patron_entitlements').update({ state: 'revoked' }).eq('contribution_id', contrib.id)
+        await recomputePatronMilestone(contrib.milestone_id)
+        await recomputePatronReward(contrib.reward_id)
+        console.log(`Patron pledge refunded: contribution ${contrib.id}`)
         break
       }
 
