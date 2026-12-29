@@ -54,6 +54,7 @@ const NAV_LINKS = [
   { label: 'Music', href: '/music' },
   { label: 'Stories', href: '/stories' },
   { label: 'Cinema', href: '/cinema' },
+  { label: "Patron's Circle", href: '/patrons' },
   { label: 'Shops', href: '/shop' },
   { label: 'Our Team', href: '/team' },
 ]

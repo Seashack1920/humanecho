@@ -59,7 +59,7 @@ export default function Header() {
     localStorage.setItem('theme', next)
   }
 
-  const navLinks = ['Music', 'Stories', 'Cinema', 'Shops']
+  const navLinks = ['Music', 'Stories', 'Cinema', 'Patrons', 'Shops']
   const links = hideNav ? [] : navLinks
   // "Shops" (plural) is the menu label, but the section lives at /shop.
   const navHref = (item) => (item === 'Shops' ? '/shop' : `/${item.toLowerCase()}`)
@@ -74,6 +74,7 @@ export default function Header() {
   if (isAdmin) menuItems.push({ label: 'Admin', action: () => router.push('/dashboard') })
   if (isAdmin) menuItems.push({ label: '➕ Create / Upload', action: () => router.push('/admin/upload') })
   if (isAdmin) menuItems.push({ label: '🗂 Manage Content', action: () => router.push('/admin/content') })
+  if (isAdmin) menuItems.push({ label: '🎭 Patron\u2019s Circle', action: () => router.push('/admin/crowdfunding') })
   if (isAdmin) menuItems.push({ label: '🏠 Homepage Hero', action: () => router.push('/admin/homepage') })
   if (isAdmin) menuItems.push({ label: '✨ Homepage Spotlights', action: () => router.push('/admin/homepage-features') })
   if (isAdmin) menuItems.push({ label: '📣 Share the Echo', action: () => router.push('/admin/referrals') })

@@ -17,7 +17,7 @@ const REF_COOKIE = 'he_ref'
 
 // Gate build marker: bump this to force the edge middleware bundle to recompile
 // so a changed LAUNCH_MODE env value is re-inlined (Vercel caches the bundle and
-// otherwise reuses a stale build-time value). Marker: gate-rev-4
+// otherwise reuses a stale build-time value). Marker: gate-rev-5
 export function middleware(req: NextRequest) {
   // First-touch referral attribution: remember who sent this visitor (for
   // Phase 2 signup crediting). Set on the first ?ref= we see; don't overwrite.
@@ -70,6 +70,7 @@ export function middleware(req: NextRequest) {
       pathname.startsWith('/promo/') ||   // single-song promo / smart-link pages are public
       pathname.startsWith('/playlist/') || // shared personal playlists are public (songs play; rest gated)
       pathname.startsWith('/radio/') ||    // shared specialty albums / DJ shows are public (gated/open)
+      pathname.startsWith('/patrons') ||   // The Patron's Circle — published campaigns are public & shareable
       pathname.startsWith('/store') ||
       pathname.startsWith('/merch') ||
       pathname.startsWith('/shop') ||      // artist shops are shoppable on the porch
@@ -111,6 +112,7 @@ export function middleware(req: NextRequest) {
     pathname.startsWith('/promo/') ||         // single-song promo / smart-link pages are public
     pathname.startsWith('/playlist/') ||      // shared personal playlists (songs play; rest gated)
     pathname.startsWith('/radio/') ||         // shared specialty albums / DJ shows (gated/open)
+    pathname.startsWith('/patrons') ||        // The Patron's Circle — published campaigns are public
     pathname.startsWith('/song/') ||          // song pages self-gate (porch songs public)
     pathname.startsWith('/store') ||
     pathname.startsWith('/merch') ||
