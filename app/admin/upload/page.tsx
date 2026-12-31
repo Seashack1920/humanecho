@@ -81,21 +81,9 @@ const CREATOR_TYPE_LABELS: Record<string, string> = {
 
 const originEmoji = (o?: string) => o === '100% human' ? '🧑' : o === 'human+ai' ? '🧑🤖' : o === 'ai generated' ? '🤖' : ''
 
-// Force-download a Cloudinary-hosted audio file with a clean filename, by
-// inserting the `fl_attachment` delivery flag after `/upload/`. No backend
-// needed — the browser downloads the original file instead of streaming it.
-// Non-Cloudinary URLs are returned unchanged (still downloadable via the link).
-const downloadUrl = (url?: string, title?: string): string => {
-  if (!url) return ''
-  const name = (title || 'track').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'track'
-  const flag = `fl_attachment:${name}`
-  if (url.includes('/upload/') && url.includes('res.cloudinary.com')) {
-    // Avoid double-inserting if a flag is somehow already present.
-    if (/\/upload\/fl_attachment/.test(url)) return url
-    return url.replace('/upload/', `/upload/${flag}/`)
-  }
-  return url
-}
+// Note: track downloads route through /api/stream/[trackId]?download=1, which
+// signs the URL server-side so it works for protected (Cloudinary-authenticated)
+// assets as well as public ones. See ManageTab.handleDownload.
 
 function ProgressBar({ label, percent }: { label: string; percent: number }) {
   return (
@@ -157,7 +145,29 @@ function ManageTab({ artists, refreshArtists }: { artists: Artist[], refreshArti
   const [message, setMessage] = useState<{ type: string; text: string } | null>(null)
   const [genres, setGenres]   = useState<{id: string, name: string}[]>([])
   const [editingGenres, setEditingGenres] = useState<string[]>([])
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const { playTrack, currentTrack, isPlaying } = usePlayer()
+
+  // Download a track's audio. Routes through the signed /api/stream endpoint so
+  // it works for BOTH public and protected (Cloudinary-authenticated) assets —
+  // protected ones need a signed URL, which a raw /upload/ link can't provide.
+  async function handleDownload(track: Track) {
+    try {
+      setDownloadingId(track.id)
+      const slug = (track.title || 'track').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'track'
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch(`/api/stream/${track.id}?download=1&name=${encodeURIComponent(slug)}`, {
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+      })
+      const data = await res.json()
+      if (!res.ok || !data?.url) throw new Error(data?.error || 'Could not prepare the download.')
+      window.location.href = data.url
+    } catch (e: any) {
+      alert(e?.message || 'Download failed.')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   // Per-artist track & album totals, shown on each artist row.
   const [counts, setCounts] = useState<Record<string, { tracks: number; albums: number }>>({})
@@ -1038,8 +1048,10 @@ const [artistHeroImageFile, setArtistHeroImageFile] = useState<File | null>(null
                       {currentTrack?.id === track.id && isPlaying ? '⏸' : '▶'}
                     </button>
                     {track.cloudinary_url && (
-                      <a href={downloadUrl(track.cloudinary_url, track.title)} download title="Download the audio file"
-                        style={{ ...s.btnEdit, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>⬇ Download</a>
+                      <button onClick={() => handleDownload(track)} disabled={downloadingId === track.id} title="Download the audio file"
+                        style={{ ...s.btnEdit, cursor: downloadingId === track.id ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+                        {downloadingId === track.id ? '⬇ …' : '⬇ Download'}
+                      </button>
                     )}
                     <a href={`/song/${track.id}`} target="_blank" rel="noreferrer" style={{ ...s.btnEdit, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>View ↗</a>
                     <button style={featBtn(!!(track as any).is_featured)} title={(track as any).is_featured ? 'Featured — click to unfeature' : 'Feature this track'} onClick={() => toggleFeatured('track', track.id, !!(track as any).is_featured)}>{(track as any).is_featured ? '★ Featured' : '☆ Feature'}</button>

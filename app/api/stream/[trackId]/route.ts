@@ -48,6 +48,22 @@ function formatFromUrl(url: string): string | undefined {
   return m ? m[1].toLowerCase() : undefined
 }
 
+// Slugify a requested download filename (no extension — Cloudinary appends the
+// asset's format). Falls back to "track".
+function attachmentName(raw?: string | null): string {
+  return (raw || 'track').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'track'
+}
+
+// For a PUBLIC (unsigned /upload/) asset, insert the fl_attachment delivery flag
+// so the browser downloads the original file instead of streaming it.
+function withAttachment(url: string, name: string): string {
+  if (url.includes('/upload/') && url.includes('res.cloudinary.com')) {
+    if (/\/upload\/fl_attachment/.test(url)) return url
+    return url.replace('/upload/', `/upload/fl_attachment:${name}/`)
+  }
+  return url
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ trackId: string }> },
@@ -57,6 +73,11 @@ export async function GET(
     if (!trackId) {
       return NextResponse.json({ error: 'Missing track id.' }, { status: 400 })
     }
+
+    // ?download=1 → return a URL that downloads the file (attachment) rather than
+    // one meant for the <audio> player. ?name= sets the saved filename.
+    const wantsDownload = req.nextUrl.searchParams.get('download') === '1'
+    const dlName = attachmentName(req.nextUrl.searchParams.get('name'))
 
     const { data: track } = await db
       .from('tracks')
@@ -70,7 +91,8 @@ export async function GET(
 
     // Public content streams to anyone — porch picks, promo songs, $0 albums.
     if (track.track_access === 'public') {
-      return NextResponse.json({ url: track.cloudinary_url, access: 'public' })
+      const url = wantsDownload ? withAttachment(track.cloudinary_url, dlName) : track.cloudinary_url
+      return NextResponse.json({ url, access: 'public' })
     }
 
     // --- Protected: find any grant that authorizes this stream. ---
@@ -152,7 +174,8 @@ export async function GET(
     // above still applies. Once converted, serve a signed URL.
     const publicId = track.cloudinary_public_id
     if (!track.cloudinary_authenticated || !publicId) {
-      return NextResponse.json({ url: track.cloudinary_url, access: 'protected', signed: false })
+      const url = wantsDownload ? withAttachment(track.cloudinary_url, dlName) : track.cloudinary_url
+      return NextResponse.json({ url, access: 'protected', signed: false })
     }
 
     const signedUrl = cloudinary.url(publicId, {
@@ -161,6 +184,9 @@ export async function GET(
       secure: true,
       sign_url: true,
       format: formatFromUrl(track.cloudinary_url),
+      // For a download, sign the attachment flag INTO the URL so an authenticated
+      // asset is delivered as a file download (not a broken /upload/ link).
+      ...(wantsDownload ? { flags: `attachment:${dlName}` } : {}),
     })
 
     return NextResponse.json({ url: signedUrl, access: 'protected', signed: true })
